@@ -5,6 +5,14 @@ on:
     branches: ["main"]
     tags: ["v*"]
   pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -35,3 +43,36 @@ jobs:
 
       - name: Check sample workspace SKILL.md and law sync
         run: uv run python tools/courtroom/doc_check.py --skill examples/sample_workspace/SKILL.md --law-dir examples/sample_workspace/law --require-rendered
+
+  site-check:
+    name: Website Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check site JS syntax
+        run: node --check site/main.js
+
+      - name: Check HTML internal anchors
+        run: |
+          python3 - << 'EOF'
+          import pathlib, re
+          html = pathlib.Path("site/index.html").read_text(encoding="utf-8")
+          ids = set(re.findall(r'id="([^"]+)"', html))
+          broken = [a for a in re.findall(r'href="#([^"]+)"', html) if a not in ids]
+          assert not broken, f"Broken site anchors: {broken}"
+          print("OK: all site internal anchors valid.")
+          EOF
+
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    needs: [test, site-check]
+    if: always()
+    steps:
+      - name: Verify all required jobs passed
+        run: |
+          if [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.site-check.result }}" != "success" ]; then
+            echo "test=${{ needs.test.result }}, site-check=${{ needs.site-check.result }}"
+            exit 1
+          fi

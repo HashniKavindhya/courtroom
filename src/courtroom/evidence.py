@@ -14,6 +14,7 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 _LINE_RANGE_RE = re.compile(r"^L(\d+)(?:-L?(\d+))?$")
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+_JS_TS_SUFFIXES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 
 
 def normalize_whitespace(text: str, strip_html: bool = True) -> str:
@@ -90,6 +91,79 @@ def _find_ast_symbol(tree: ast.AST, symbol_path: str) -> ast.AST | None:
     return matched_node
 
 
+def _estimate_brace_block_end(lines: list[str], start_idx: int) -> int:
+    """Return 1-based end line for a brace-delimited TS/JS block starting at start_idx."""
+    depth = 0
+    opened = False
+    for idx in range(start_idx, len(lines)):
+        # Strip simple trailing // comments before counting braces
+        stripped = lines[idx].split("//", 1)[0]
+        opens = stripped.count("{")
+        closes = stripped.count("}")
+        if opens > 0:
+            opened = True
+        depth += opens - closes
+        if opened and depth <= 0:
+            return idx + 1
+        if not opened and ";" in stripped and idx == start_idx:
+            return start_idx + 1
+    return start_idx + 1
+
+
+def _find_js_ts_symbol(source: str, symbol_path: str) -> tuple[int, int] | None:
+    """Locate a top-level TS/JS symbol or ClassName.methodName and return (start_line, end_line)."""
+    parts = [p for p in symbol_path.split(".") if p]
+    if not parts or len(parts) > 2:
+        return None
+
+    lines = source.splitlines()
+    target = re.escape(parts[0])
+    top_patterns = [
+        re.compile(rf"^\s*(?:export\s+(?:default\s+)?)?(?:declare\s+)?(?:abstract\s+)?class\s+{target}\b"),
+        re.compile(rf"^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\*?\s+{target}\b"),
+        re.compile(rf"^\s*(?:export\s+)?(?:declare\s+)?(?:interface|type|enum)\s+{target}\b"),
+        re.compile(rf"^\s*(?:export\s+)?(?:const|let|var)\s+{target}\s*(?::[^=]+)?="),
+    ]
+
+    match_idx: int | None = None
+    is_class = False
+    for idx, line in enumerate(lines):
+        if top_patterns[0].match(line):
+            match_idx = idx
+            is_class = True
+            break
+        if any(pat.match(line) for pat in top_patterns[1:]):
+            match_idx = idx
+            break
+
+    if match_idx is None:
+        return None
+
+    block_end = _estimate_brace_block_end(lines, match_idx)
+    if len(parts) == 1:
+        return match_idx + 1, block_end
+
+    if not is_class:
+        return None
+
+    method_name = re.escape(parts[1])
+    method_patterns = [
+        re.compile(
+            rf"^\s*(?:public|private|protected|static|readonly|override|async|\s)*"
+            rf"(?:get\s+|set\s+)?{method_name}\s*(?:<[^>]+>)?\s*\("
+        ),
+        re.compile(
+            rf"^\s*(?:public|private|protected|static|readonly|\s)*{method_name}\s*(?::[^=]+)?=\s*(?:async\s+)?\("
+        ),
+    ]
+    for idx in range(match_idx + 1, min(block_end, len(lines))):
+        line = lines[idx]
+        if any(pat.match(line) for pat in method_patterns):
+            m_end = _estimate_brace_block_end(lines, idx)
+            return idx + 1, min(m_end, block_end)
+    return None
+
+
 def verify_ast_citation(
     file_path: str | Path,
     symbol_or_lines: str,
@@ -137,11 +211,25 @@ def verify_ast_citation(
             "reason": f"Verified lines L{start}-L{end} ({len(snippet)} chars).",
         }
 
+    if candidate.suffix.lower() in _JS_TS_SUFFIXES:
+        span = _find_js_ts_symbol(source, symbol_or_lines.strip())
+        if span is None:
+            return {
+                "status": "UNVERIFIED",
+                "target": target,
+                "reason": f"TS/JS symbol '{symbol_or_lines}' not found in '{file_path}'.",
+            }
+        return {
+            "status": "VERIFIED",
+            "target": target,
+            "reason": f"TS/JS symbol '{symbol_or_lines}' verified at L{span[0]}-L{span[1]}.",
+        }
+
     if candidate.suffix.lower() != ".py":
         return {
             "status": "UNVERIFIED",
             "target": target,
-            "reason": f"AST symbol lookup is only supported for Python files, got '{candidate.suffix}'.",
+            "reason": f"AST symbol lookup is only supported for Python/JS/TS files, got '{candidate.suffix}'.",
         }
 
     try:

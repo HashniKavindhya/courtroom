@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agent-courtroom"
-version = "0.1.0"
+version = "0.2.0"
 description = "Adversarial multi-agent judicial governance framework and skill for software architecture, code verification, and data pipelines"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -40,6 +40,7 @@ Changelog = "https://github.com/krishnanvignesh/courtroom/blob/main/CHANGELOG.md
 bedrock = ["boto3>=1.34"]
 anthropic = ["anthropic>=0.34"]
 openai = ["openai>=1.40"]
+jev = ["typesafe-sdk>=0.1"]
 
 [project.scripts]
 courtroom = "courtroom.cli:main"

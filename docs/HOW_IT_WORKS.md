@@ -37,9 +37,10 @@ Courtroom replaces that self-certification with an **adversarial process** in wh
 | Finding risks | **Prosecutor** (LLM) | — |
 | Fighting over-engineering | **Public Defender** (LLM) | — |
 | Checking facts | **The Bailiff** (`evidence.py`, pure Python) | **Never** |
-| Gating file changes | **Replay Gate** (`replay_gate.py`, pure Python) | **Never** |
+| Gating file changes & retry loops | **Replay Gate & Task Docket** (`replay_gate.py`, `docket.py`, pure Python) | **Never** |
+| Fast mid-task drift & trial triage | **The Jury** (`jury.py`: Host / Fast LLM / optional Jev) | Only verified evidence |
 | Deciding | **Blinded Judge** (LLM, provenance-neutralized) | Only verified evidence |
-| Memory across sessions | **Living Law** (`law/` files, append-only rules) | — |
+| Memory across sessions | **Living Law** (`law.py` append-only + `O(1)` sparse router) | — |
 | Spend | **CourtClient** (`opus_client.py`) cache + ledger + hard cap | — |
 
 **Tone is not governance.** A persona prompt ("act like a senior engineer") still hallucinates citations under pressure. Courtroom puts the critical checks in deterministic code.
@@ -56,21 +57,25 @@ flowchart LR
 
     subgraph Interface["Interface layer"]
         SK["SKILL.md (rendered from preset)"]
-        CLI["courtroom CLI"]
-        MCP["courtroom mcp (stdio JSON-RPC 2.0)"]
+        CLI["courtroom CLI + review-diff"]
+        MCP["courtroom mcp (11 tools, JSON-RPC 2.0)"]
+        HK["hooks.py (Claude / Cursor / Antigravity)"]
     end
 
     subgraph Engine["Court engine (src/courtroom)"]
         PC["plan_court.py (Step 1)"]
+        DK["docket.py (Task Docket + Circuit Breaker)"]
+        JR["jury.py (System-1 Jury: Host / LLM / Jev)"]
         RG["replay_gate.py (Step 3a, $0)"]
-        CT["court.py (Step 3c trials)"]
+        CT["court.py (Step 3c trials + fast-path)"]
         CL["closing.py (Step 4)"]
+        RD["review_diff.py (Zero-setup git diff)"]
         AG["agents.py (role prompts & schemas)"]
     end
 
     subgraph Det["Deterministic layer (no LLM)"]
-        BA["evidence.py (The Bailiff)"]
-        LW["law.py (Parts 0-3 assembler)"]
+        BA["evidence.py (Bailiff: Python + TS/JS)"]
+        LW["law.py (Parts 0-3 + O(1) MoE Router)"]
         DC["doc_check.py"]
         SC["schemas.py (Pydantic)"]
     end
@@ -82,25 +87,35 @@ flowchart LR
     end
 
     subgraph LLM["Model providers"]
-        P1["mock (offline, $0)"]
-        P2["Bedrock / Anthropic / OpenAI"]
+        P1["mock (offline, $0) / host (zero-key)"]
+        P2["Bedrock / Anthropic / OpenAI / optional Jev"]
     end
 
     A1 --> SK
     A1 --> CLI
     A1 --> MCP
+    A1 --> HK
     CLI --> Engine
     MCP --> Engine
+    HK --> DK
+    DK --> RG
+    DK --> JR
+    RD --> DK
+    RD --> JR
+    PC --> DK
     PC --> BA
     CT --> BA
+    CT --> JR
     PC --> LW
     CT --> LW
     CL --> LW
+    DK --> LW
     Engine --> AG
     Engine --> SC
     PC --> Client
     CT --> Client
     CL --> Client
+    JR --> Client
     BL --> CA --> LE --> LLM
 ```
 
@@ -122,7 +137,9 @@ flowchart LR
 | **Plan Judge** | `agents.py` → `plan_court.py judge` | Rules per plan item (`approve` / `approve_with_conditions` / `reject`) using only verified `E#` evidence. |
 | **Party B (Generator)** | `court.py` | Produces an independent output (pipeline), independent critique (architecture), or blind spec-to-test assertions (software). |
 | **Advocates A & B** | `court.py` | Opening, rebuttal, optional concessions on each contested item. |
-| **The Bailiff** | `evidence.py` | Deterministically marks every citation `VERIFIED` / `UNVERIFIED`. |
+| **The Bailiff** | `evidence.py` | Deterministically marks every quote, Python/TS/JS symbol, line range, and command exhibit `VERIFIED` / `UNVERIFIED`. |
+| **The Jury** (System 1) | `jury.py` | Runs fast anti-drift checkpoints (`on_track`, `scope_creep`, `drift_type`) and high-confidence trial triage across `host` (zero-key), `llm`, `jev`, or `mock` backends. |
+| **Task Docket** | `docket.py` | Tracks approved items, `allowed_files`/`forbidden_files`, `O(1)` context packets, and retry circuit breakers (`max_retries`). |
 | **Trial Judge** (blinded) | `court.py` | Must cite a verified `decisive_quote`; void rulings are retried once. |
 | **Closing Judge** | `closing.py` | Reviews grouped losses; returns `continue` (with required fixes) or `consensus`. |
 | **Owner** (you) | `law/owner_decisions.md` | Supreme authority. Append-only decisions override everything. |
@@ -170,6 +187,14 @@ flowchart LR
 
 This is what stops "rule drift": old decisions can't be silently rewritten, and draft rules can't leak into production behavior.
 
+### `O(1)` MoE-Style Sparse Law Routing & Memory Compaction
+
+As a repository grows to dozens of owner decisions and hundreds of precedents/rules, injecting the full law text into every prompt gets expensive. `law.py` keeps context size bounded:
+
+- **Active-only prompt compaction (`assemble_law(..., active_only=True)`):** Omits `[SUPERSEDED]` decisions from prompts while leaving `owner_decisions.md` strictly append-only on disk.
+- **Top-K sparse activation (`route_law`):** Places `global: true` / `scope: "*"` invariants first as a cache-friendly prefix, then scores scoped precedents, enabled rules, and episodic lessons (`MEMORY_INDEX.json`) by file-glob match + keyword overlap, activating only the top `top_k` entries under a hard `max_chars` cap.
+- **Episodic deduplication (`record_lesson` / `compact_domain_lessons`):** Stores 1-line distilled lessons per scope, deduplicates normalized repeats, and trims oldest entries beyond `max_per_scope`.
+
 ---
 
 ## 6. The Bailiff: deterministic evidence verification
@@ -179,7 +204,7 @@ Source: [`src/courtroom/evidence.py`](../src/courtroom/evidence.py)
 | Function | What it verifies |
 |---|---|
 | `verify_quote` | Strips HTML tags, unescapes entities, collapses whitespace, enforces a 4-char minimum, and checks the exact substring exists — returning the match offset. |
-| `verify_ast_citation` | Resolves paths safely inside `repo_root` (`relative_to` blocks `../` traversal). Validates `L10-L25` ranges against real line counts, or parses the Python AST to confirm dotted symbols (`ClassName.method`) and their exact `lineno`–`end_lineno`. |
+| `verify_ast_citation` | Resolves paths safely inside `repo_root` (`relative_to` blocks `../` traversal). Validates `L10-L25` ranges against real line counts, parses Python ASTs for `.py` files, and verifies TypeScript/JavaScript symbols (`function`, `class`, `ClassName.method`, `interface`, `type`, `enum`, `const`/`let`/`var`) across `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`. |
 | `run_command_exhibit` / `verify_exhibit` | Runs a bounded command (`timeout=30` default) and records exit code + SHA-256 of output. |
 
 If a Trial Judge rules with an `UNVERIFIED` or missing `decisive_quote` (and no advocate conceded), `court.py` marks it a **void ruling** and retries once with explicit Bailiff feedback.
@@ -209,6 +234,8 @@ Judges rule on verified evidence and active law — never on which pipeline prod
 - **Ledger** — every paid call is recorded in `ledger.json`.
 - **Hard cap** — before every uncached call, `CourtClient` checks `current_spend() + estimate_cost(...) > budget_usd` and raises `BudgetExceededError` *before* spending.
 - **Cross-round reuse** — `--reuse-b round-1` reuses Party B outputs for unchanged inputs; `--previous-round round-1` skips re-judging trials where Party A didn't change (unless appealed via `--appeals`).
+- **3-Tier escalation funnel & Trial Fast-Path** — Layer 0 (`$0.00` Python Bailiff + Blast-Radius + Circuit Breaker) catches scope and citation errors before any model call; Layer 1 (`JuryClient`) handles mid-task drift checks and optional high-confidence (`>= 0.92`) trial triage (`decided_by="jury_fast_path"`); Layer 2 (`CourtClient`) runs only for plan approval, contested/hung-jury trials, and closing.
+- **3-Level Jury auto-detection (`detect_jury_backend`)** — Uses zero-key `host` delegation by default (no extra API keys needed for subscription agents), auto-splits fast vs. frontier models when a single provider key is present (`auto_detect_provider_and_models`), or upgrades to TypeSafe Jev (`agent-courtroom[jev]`) when `TYPESAFE_API_KEY` is configured.
 
 ---
 
@@ -327,16 +354,21 @@ A rebuttal answers every objection with `stance: "concede"` (plus `amendment`) o
 |---|---|
 | `courtroom init --dir PATH --preset NAME` | Scaffold `law/`, `plans/`, `tracker.md`, and a rendered `SKILL.md`. |
 | `courtroom render-skill --preset NAME --out PATH` | Render `SKILL.md` (override with `--project`, `--system`, `--prod-model`, `--court-model`, `--skill-path`, `--court-code-dir`). |
-| `courtroom plan challenge \| judge …` | Step 1 plan hearing. |
+| `courtroom plan challenge \| judge [--docket PATH] …` | Step 1 plan hearing (optionally auto-creating an active Task Docket on approval). |
+| `courtroom docket create \| progress \| checkpoint \| complete-check \| show …` | Manage the anti-drift Task Docket and retry circuit breaker. |
+| `courtroom jury detect \| drift \| fast-track …` | Inspect resolved Jury backend (`host`/`llm`/`jev`/`mock`), run drift check, or check fast-track triage. |
+| `courtroom review-diff [--staged \| --diff-file PATH] [--deep] …` | Zero-setup adversarial review of uncommitted or staged git diffs. |
+| `courtroom install-hooks --dir PATH --agent {claude-code,cursor,antigravity,all}` | Install idempotent `pre-edit` and `stop` lifecycle hooks. |
+| `courtroom hook-check --event {pre-edit,post-edit,stop} …` | Hook entrypoint returning exit code `2` on violations/incomplete items. |
 | `courtroom replay-gate …` | Step 3a `$0` diff + blast-radius gate. |
 | `courtroom run-pipeline …` | Step 3b sample pipeline run. |
-| `courtroom trial …` | Step 3c adversarial trial round. |
+| `courtroom trial [--jury-provider ...] …` | Step 3c adversarial trial round (with optional Jury fast-path triage). |
 | `courtroom closing …` | Step 4 closing hearing. |
 | `courtroom report \| losses \| show-title \| show-trial …` | Round inspection. |
-| `courtroom law …` | Print assembled Parts 0–3 law. |
+| `courtroom law [--route --changed-files ... --active-only] …` | Print assembled Parts 0–3 law or run the `O(1)` sparse MoE router. |
 | `courtroom build-sample …` | Build a sample manifest. |
 | `courtroom doc-check …` | Validate `SKILL.md`, placeholders, append-only decisions, rulebook sync. |
-| `courtroom mcp` | Start the stdio MCP server. |
+| `courtroom mcp` | Start the stdio MCP server (11 tools). |
 
 Common flags on paid commands: `--provider {mock,bedrock,anthropic,openai}`, `--model`, `--budget-usd`, `--ledger`, `--cache-dir`, `--repo-root`.
 
@@ -352,8 +384,12 @@ The same scripts are available as standalone wrappers in [`tools/courtroom/`](..
 |---|---|
 | `court_verify_evidence` | The Bailiff (`evidence.py`) |
 | `court_assemble_law` | `law.assemble_law` |
+| `court_route_law` | `law.route_law` (`O(1)` MoE sparse router) |
 | `court_challenge` | `plan_court.py challenge` |
 | `court_judge` | `plan_court.py judge` |
+| `court_docket_checkpoint` | `docket.check_checkpoint` / `check_completion_gate` |
+| `court_jury_evaluate` | `JuryClient.evaluate_drift` |
+| `court_review_diff` | `review_diff.review_diff` |
 | `court_replay_gate` | `replay_gate.py` |
 | `court_trial_round` | `court.py` |
 | `court_closing` | `closing.py` |

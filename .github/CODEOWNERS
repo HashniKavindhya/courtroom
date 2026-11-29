@@ -1,0 +1,8 @@
+# Require maintainer approval for all changes
+* @krishnanvignesh
+
+# Security-critical governance, workflows, and core verifier paths
+/.github/ @krishnanvignesh
+/src/courtroom/ @krishnanvignesh
+/skills/ @krishnanvignesh
+/SECURITY.md @krishnanvignesh

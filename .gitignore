@@ -11,3 +11,4 @@ ledger.json
 cache/
 round-*/
 ours-*.json
+.local/

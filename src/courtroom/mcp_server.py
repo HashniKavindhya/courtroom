@@ -9,11 +9,14 @@ from typing import Any
 
 from courtroom.closing import run_closing_hearing
 from courtroom.court import run_court_round
+from courtroom.docket import check_checkpoint, check_completion_gate
 from courtroom.evidence import verify_exhibit
-from courtroom.law import assemble_law
+from courtroom.jury import JuryClient
+from courtroom.law import assemble_law, route_law
 from courtroom.opus_client import DEFAULT_COURT_MODEL, CourtClient
 from courtroom.plan_court import challenge, judge
 from courtroom.replay_gate import run_replay_gate
+from courtroom.review_diff import review_diff
 
 MCP_TOOLS: list[dict[str, Any]] = [
     {
@@ -133,6 +136,75 @@ MCP_TOOLS: list[dict[str, Any]] = [
             "required": ["round_dir", "brief_path", "law_dir"],
         },
     },
+    {
+        "name": "court_route_law",
+        "description": "MoE-style sparse law router returning active, scoped Top-K Law and episodic lessons under an O(1) budget.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "law_dir": {"type": "string"},
+                "changed_files": {"type": "array", "items": {"type": "string"}},
+                "query": {"type": "string"},
+                "top_k": {"type": "integer"},
+                "active_only": {"type": "boolean"},
+                "include_disabled": {"type": "boolean"},
+                "max_chars": {"type": "integer"},
+            },
+            "required": ["law_dir"],
+        },
+    },
+    {
+        "name": "court_docket_checkpoint",
+        "description": "Anti-drift Task Docket checkpoint (Layer-0 blast radius & circuit breaker, optional System-1 Jury, or completion gate).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "docket_path": {"type": "string"},
+                "changed_files": {"type": "array", "items": {"type": "string"}},
+                "action_summary": {"type": "string"},
+                "law_dir": {"type": "string"},
+                "jury_backend": {"type": "string"},
+                "diff_text": {"type": "string"},
+                "check_completion": {"type": "boolean"},
+            },
+            "required": ["docket_path"],
+        },
+    },
+    {
+        "name": "court_jury_evaluate",
+        "description": "Run System-1 Jury drift check (auto-selects zero-key Host, single-key LLM, opt-in Jev, or mock).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "packet": {"type": "object"},
+                "backend": {"type": "string"},
+                "on_track_threshold": {"type": "number"},
+                "scope_creep_threshold": {"type": "number"},
+                "budget_usd": {"type": "number"},
+            },
+            "required": ["packet"],
+        },
+    },
+    {
+        "name": "court_review_diff",
+        "description": "Zero-setup adversarial review of a unified diff or uncommitted git changes.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "diff_text": {"type": "string"},
+                "diff_file": {"type": "string"},
+                "repo_root": {"type": "string"},
+                "staged": {"type": "boolean"},
+                "law_dir": {"type": "string"},
+                "plan_path": {"type": "string"},
+                "docket_path": {"type": "string"},
+                "jury_backend": {"type": "string"},
+                "provider": {"type": "string"},
+                "deep": {"type": "boolean"},
+                "budget_usd": {"type": "number"},
+            },
+        },
+    },
 ]
 
 
@@ -201,6 +273,53 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> Any:
             client=_make_client(args),
             tracker_path=args.get("tracker_path"),
         )
+    if name == "court_route_law":
+        return route_law(
+            law_dir=args["law_dir"],
+            changed_files=args.get("changed_files"),
+            query=args.get("query"),
+            top_k=int(args.get("top_k", 6)),
+            active_only=bool(args.get("active_only", True)),
+            include_disabled=bool(args.get("include_disabled", False)),
+            max_chars=int(args.get("max_chars", 8000)),
+        )
+    if name == "court_docket_checkpoint":
+        if args.get("check_completion"):
+            return check_completion_gate(args["docket_path"])
+        jury_backend = str(args.get("jury_backend", "none"))
+        jury_client = None if jury_backend == "none" else JuryClient(backend=jury_backend)
+        return check_checkpoint(
+            docket_path=args["docket_path"],
+            changed_files=list(args.get("changed_files") or []),
+            action_summary=str(args.get("action_summary", "")),
+            law_dir=args.get("law_dir"),
+            jury=jury_client,
+            diff_text=str(args.get("diff_text", "")),
+        )
+    if name == "court_jury_evaluate":
+        jury_client = JuryClient(
+            backend=str(args.get("backend", "auto")),
+            budget_usd=float(args.get("budget_usd", 2.0)),
+        )
+        return jury_client.evaluate_drift(
+            packet=dict(args["packet"]),
+            on_track_threshold=float(args.get("on_track_threshold", 0.70)),
+            scope_creep_threshold=float(args.get("scope_creep_threshold", 0.65)),
+        )
+    if name == "court_review_diff":
+        return review_diff(
+            diff_text=args.get("diff_text"),
+            diff_file=args.get("diff_file"),
+            repo_root=args.get("repo_root", "."),
+            staged=bool(args.get("staged", False)),
+            law_dir=args.get("law_dir"),
+            plan_path=args.get("plan_path"),
+            docket_path=args.get("docket_path"),
+            jury_backend=str(args.get("jury_backend", "mock")),
+            provider=str(args.get("provider", "mock")),
+            deep=bool(args.get("deep", False)),
+            budget_usd=float(args.get("budget_usd", 1.0)),
+        )
     raise KeyError(f"Unknown MCP tool: '{name}'")
 
 
@@ -220,7 +339,7 @@ def handle_request(request: dict[str, Any]) -> dict[str, Any] | None:
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "agent-courtroom", "version": "0.1.0"},
+                "serverInfo": {"name": "agent-courtroom", "version": "0.2.0"},
             },
         }
 

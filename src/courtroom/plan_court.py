@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from courtroom.agents import build_prompt, default_mock_factory
+from courtroom.docket import create_docket_from_plan
 from courtroom.evidence import verify_exhibit
 from courtroom.law import assemble_law, record_court_precedent
 from courtroom.markdown_compiler import compile_plan_file, compile_rebuttal_file
@@ -127,6 +128,7 @@ def judge(
     repo_root: str | Path | None = None,
     source_lookup: dict[str, str] | None = None,
     response_factory: Callable[..., Any] | None = None,
+    docket_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run the Plan Judge over a plan, its challenges, and rebuttals."""
     p_path = Path(plan_path)
@@ -179,6 +181,13 @@ def judge(
         target = Path(out_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(verdict, indent=2) + "\n", encoding="utf-8")
+
+    if docket_path is not None and verdict.get("overall") in ("approved", "approved_with_conditions"):
+        create_docket_from_plan(
+            plan_path=p_path,
+            docket_path=docket_path,
+            verdict_path=target,
+        )
     return verdict
 
 
@@ -209,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     p_judge.add_argument("--budget-usd", type=float, default=5.0)
     p_judge.add_argument("--provider", default="mock")
     p_judge.add_argument("--model", default=DEFAULT_COURT_MODEL)
+    p_judge.add_argument("--docket", default=None, help="Optional path to auto-create Task Docket on approval.")
 
     args = parser.parse_args(argv)
     client = CourtClient(
@@ -240,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         client=client,
         out_path=args.out,
         repo_root=args.repo_root,
+        docket_path=args.docket,
     )
     print(f"Plan verdict for {res['plan_id']}: overall={res['overall']}")
     return 0 if res["overall"] != "rejected" else 1

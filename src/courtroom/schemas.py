@@ -273,6 +273,71 @@ class ClosingVerdictArtifact(BaseModel):
     summary: str = Field(..., min_length=1)
 
 
+class DocketItem(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    item_id: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=1)
+    status: Literal["pending", "in_progress", "verified", "done"] = "pending"
+    summary: str = ""
+    evidence_ids: list[str] = Field(default_factory=list)
+    retry_count: int = Field(default=0, ge=0)
+
+
+class DocketEvent(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    timestamp: str = Field(..., min_length=1)
+    action: str = Field(..., min_length=1)
+    files: list[str] = Field(default_factory=list)
+    result: Literal["pass", "warn", "block"]
+    reason: str = Field(..., min_length=1)
+
+
+class TaskDocketArtifact(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    plan_id: str = Field(..., min_length=1)
+    mode: Literal["pipeline", "software", "architecture"] = "software"
+    goal: str = Field(..., min_length=1)
+    status: Literal["active", "halted", "completed"] = "active"
+    allowed_files: list[str] = Field(default_factory=list)
+    forbidden_files: list[str] = Field(default_factory=list)
+    items: list[DocketItem] = Field(..., min_length=1)
+    max_retries: int = Field(default=3, ge=1)
+    consecutive_failures: int = Field(default=0, ge=0)
+    halt_reason: str | None = None
+    completed_summaries: list[str] = Field(default_factory=list)
+    recent_events: list[DocketEvent] = Field(default_factory=list)
+
+
+class JuryDecisionArtifact(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    backend: Literal["mock", "host", "llm", "jev"]
+    on_track: float = Field(..., ge=0.0, le=1.0)
+    scope_creep: float = Field(..., ge=0.0, le=1.0)
+    drift_type: Literal[
+        "aligned", "tangential_refactor", "gold_plating", "stuck_loop", "law_violation"
+    ]
+    risk_level: Literal["low", "medium", "high", "critical"]
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    action: Literal["pass", "warn", "block", "escalate_judge"]
+    reason: str = Field(..., min_length=1)
+    host_prompt: dict[str, Any] | None = None
+
+
+class TrialJuryArtifact(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    backend: Literal["mock", "host", "llm", "jev"]
+    winner: Literal["A", "B", "hung_jury"]
+    law_compliant: float = Field(..., ge=0.0, le=1.0)
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    escalate_to_judge: bool
+    rationale: str = Field(..., min_length=1)
+
+
 MODEL_REGISTRY: dict[str, type[BaseModel]] = {
     "plan": PlanArtifact,
     "challenge": ChallengeArtifact,
@@ -284,6 +349,9 @@ MODEL_REGISTRY: dict[str, type[BaseModel]] = {
     "trial_judge": TrialJudgeOutput,
     "closing_brief": ClosingBriefArtifact,
     "closing_verdict": ClosingVerdictArtifact,
+    "docket": TaskDocketArtifact,
+    "jury_decision": JuryDecisionArtifact,
+    "trial_jury": TrialJuryArtifact,
 }
 
 PLAN_SCHEMA = PlanArtifact.model_json_schema()
@@ -296,6 +364,9 @@ ADVOCATE_SCHEMA = AdvocateArgument.model_json_schema()
 TRIAL_JUDGE_SCHEMA = TrialJudgeOutput.model_json_schema()
 CLOSING_BRIEF_SCHEMA = ClosingBriefArtifact.model_json_schema()
 CLOSING_VERDICT_SCHEMA = ClosingVerdictArtifact.model_json_schema()
+DOCKET_SCHEMA = TaskDocketArtifact.model_json_schema()
+JURY_DECISION_SCHEMA = JuryDecisionArtifact.model_json_schema()
+TRIAL_JURY_SCHEMA = TrialJuryArtifact.model_json_schema()
 
 SCHEMAS: dict[str, dict[str, Any]] = {
     "plan": PLAN_SCHEMA,
@@ -308,6 +379,9 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "trial_judge": TRIAL_JUDGE_SCHEMA,
     "closing_brief": CLOSING_BRIEF_SCHEMA,
     "closing_verdict": CLOSING_VERDICT_SCHEMA,
+    "docket": DOCKET_SCHEMA,
+    "jury_decision": JURY_DECISION_SCHEMA,
+    "trial_jury": TRIAL_JURY_SCHEMA,
 }
 
 

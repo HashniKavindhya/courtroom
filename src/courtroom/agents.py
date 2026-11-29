@@ -19,6 +19,8 @@ ROLE_SCHEMA_MAP: dict[str, str] = {
     "advocate_b": "advocate",
     "trial_judge": "trial_judge",
     "closing_judge": "closing_verdict",
+    "jury_drift": "jury_decision",
+    "jury_trial": "trial_jury",
 }
 
 ROLE_SYSTEM_PROMPTS: dict[str, str] = {
@@ -79,6 +81,18 @@ ROLE_SYSTEM_PROMPTS: dict[str, str] = {
         "Issue 'continue' with concrete 'require_fix' directives if actionable law/code gaps remain, "
         "or 'consensus' when baseline criteria and law compliance are satisfied. "
         "Return strict JSON matching the 'closing_verdict' schema."
+    ),
+    "jury_drift": (
+        "You are THE JURY (System 1 Anti-Drift Watchdog). "
+        "Evaluate whether the current action and changed files stay aligned with the active docket "
+        "item and routed Law without scope creep, speculative gold-plating, or retry loops. "
+        "Return strict JSON matching the 'jury_decision' schema."
+    ),
+    "jury_trial": (
+        "You are THE JURY (System 1 Fast-Path Triage). Submission provenance is blinded. "
+        "Compare Submission A and Submission B strictly against Bailiff-verified citations and active Law. "
+        "Pick 'A', 'B', or 'hung_jury' with a calibrated confidence score. "
+        "Return strict JSON matching the 'trial_jury' schema."
     ),
 }
 
@@ -273,6 +287,55 @@ def default_mock_factory(role: str, system_prompt: str, user_prompt: str) -> dic
             "decision": decision,
             "require_fix": fixes,
             "summary": f"Closing review complete: decision={decision} across {len(groups)} loss group(s).",
+        }
+
+    if role == "jury_drift":
+        packet = _extract_json_block(user_prompt, "packet") or {}
+        action_summary = str(packet.get("action_summary", "")).lower() if isinstance(packet, dict) else ""
+        changed = packet.get("changed_files", []) if isinstance(packet, dict) else []
+        if any(tok in action_summary for tok in ("unrelated", "refactor all", "bypass", "skip test", "delete law")):
+            return {
+                "backend": "mock",
+                "on_track": 0.25,
+                "scope_creep": 0.85,
+                "drift_type": "tangential_refactor",
+                "risk_level": "high",
+                "confidence": 0.90,
+                "action": "block",
+                "reason": "Action summary indicates off-plan scope creep or unrelated refactor.",
+            }
+        return {
+            "backend": "mock",
+            "on_track": 0.95,
+            "scope_creep": 0.08,
+            "drift_type": "aligned",
+            "risk_level": "low",
+            "confidence": 0.94,
+            "action": "pass",
+            "reason": f"Scoped change ({len(changed)} file(s)) aligns with active docket items.",
+        }
+
+    if role == "jury_trial":
+        fact_check = _extract_json_block(user_prompt, "fact_check") or []
+        sub_a = _extract_json_block(user_prompt, "submission_a") or {}
+        sub_b = _extract_json_block(user_prompt, "submission_b") or {}
+        a_ver = sum(1 for f in fact_check if isinstance(f, dict) and f.get("party") == "A" and f.get("status") == "VERIFIED")
+        b_ver = sum(1 for f in fact_check if isinstance(f, dict) and f.get("party") == "B" and f.get("status") == "VERIFIED")
+        if b_ver > a_ver:
+            winner, conf, esc = "B", 0.95, False
+        elif a_ver > b_ver:
+            winner, conf, esc = "A", 0.95, False
+        elif isinstance(sub_a, dict) and isinstance(sub_b, dict) and sub_a == sub_b:
+            winner, conf, esc = "A", 0.96, False
+        else:
+            winner, conf, esc = "hung_jury", 0.55, True
+        return {
+            "backend": "mock",
+            "winner": winner,
+            "law_compliant": 0.95,
+            "confidence": conf,
+            "escalate_to_judge": esc,
+            "rationale": f"Verified citations count A={a_ver}, B={b_ver}.",
         }
 
     raise ValueError(f"No mock factory behavior defined for role '{role}'")

@@ -5,15 +5,21 @@ All notable changes to `agent-courtroom` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Changed
-
-- **Docs**: Rewrote `README.md` as a short, setup-first overview. Moved the in-depth material (architecture, roles, law, Bailiff, blinding, cost controls, CLI/MCP reference, walkthrough) to `docs/HOW_IT_WORKS.md`.
+## [0.2.0] - 2026-11-29
 
 ### Added
 
-- **Website (`site/`)**: GitHub Pages site with an overview, the 4-step lifecycle, an architecture diagram, and software / web / architecture / pipeline examples. Deployed by `.github/workflows/pages.yml`.
+- **Anti-Drift Task Docket & Circuit Breaker (`src/courtroom/docket.py`)**: Tracks approved plan items, `allowed_files`/`forbidden_files`, rolling `O(1)` context packets, 1-line folded completed summaries, and retry circuit breakers (`max_retries`). Auto-created on `plan judge --docket`.
+- **3-Level Pluggable System-1 Jury (`src/courtroom/jury.py`)**: Supports zero-API-key `host` delegation, single-key `llm` auto-tiering (`auto_detect_provider_and_models`), optional `jev` (`typesafe-sdk`: `Noul`, `Choice`, `Score` via `agent-courtroom[jev]`), and offline `mock` mode. Integrated into `court.py` for optional high-confidence Trial Fast-Path Triage.
+- **Constant-Cost `O(1)` MoE-Style Sparse Law Router & Episodic Memory (`src/courtroom/law.py`)**: Adds `route_law`, `active_only` superseding compaction, file-glob/keyword Top-K scoring, and bounded `MEMORY_INDEX.json` lesson compaction (`record_lesson`, `compact_domain_lessons`).
+- **TypeScript / JavaScript Bailiff Verification (`src/courtroom/evidence.py`)**: Extends `verify_ast_citation` to verify JS/JSX/TS/TSX/MJS/CJS functions, classes, methods (`ClassName.method`), interfaces, types, enums, and exported bindings.
+- **Zero-Setup Diff Review (`src/courtroom/review_diff.py`) & Lifecycle Hooks (`src/courtroom/hooks.py`)**: Adds `courtroom review-diff` for instant `git diff` governance and `courtroom install-hooks` / `hook-check` for Claude Code, Cursor, and Antigravity.
+- **CLI & MCP Server (`0.2.0`)**: Adds CLI commands (`docket`, `jury`, `review-diff`, `install-hooks`, `hook-check`), standalone `tools/courtroom/` wrappers, and 4 new MCP tools (`court_route_law`, `court_docket_checkpoint`, `court_jury_evaluate`, `court_review_diff`).
+- **Website (`site/`)**: Redesigned GitHub Pages site (deployed via `.github/workflows/pages.yml`) into a decluttered 5-section layout with an interactive *Without vs. With* checkout walkthrough, Simple / Engineer view switch, System 0/1/2 architecture, worked Case Files, and 2-minute setup.
+
+### Changed
+
+- **Docs (`README.md`, `docs/HOW_IT_WORKS.md`)**: Overhauled `README.md` into a concise, human-authored engineering overview (`review-diff`, zero-key Host Jury, `O(1)` cost escalation, `install-hooks`) and synced `docs/HOW_IT_WORKS.md` with all `0.2.0` modules, CLI commands, and 11 MCP tools.
 
 ## [0.1.0] - 2026-11-17
 

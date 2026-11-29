@@ -23,6 +23,8 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "claude-haiku-4-5": (0.80, 4.0),
     "gpt-5": (10.0, 30.0),
     "gpt-4o": (2.5, 10.0),
+    "gpt-4o-mini": (0.15, 0.60),
+    "jev-system-1": (0.05, 0.05),
 }
 
 _JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
@@ -46,6 +48,34 @@ def blind_payload(text: str) -> str:
     for pattern, replacement in _BLIND_PATTERNS:
         blinded = pattern.sub(replacement, blinded)
     return blinded
+
+
+def auto_detect_provider_and_models(env: dict[str, str] | None = None) -> dict[str, str]:
+    """Auto-detect single-key provider and split Jury (fast) vs. Judge (frontier) models."""
+    source = os.environ if env is None else env
+    if source.get("ANTHROPIC_API_KEY"):
+        return {
+            "provider": "anthropic",
+            "jury_model": "claude-haiku-4-5",
+            "judge_model": "claude-sonnet-4-6",
+        }
+    if source.get("OPENAI_API_KEY"):
+        return {
+            "provider": "openai",
+            "jury_model": "gpt-4o-mini",
+            "judge_model": "gpt-5",
+        }
+    if source.get("AWS_PROFILE") or source.get("AWS_ACCESS_KEY_ID"):
+        return {
+            "provider": "bedrock",
+            "jury_model": "claude-haiku-4-5",
+            "judge_model": DEFAULT_COURT_MODEL,
+        }
+    return {
+        "provider": "host",
+        "jury_model": "host",
+        "judge_model": "host",
+    }
 
 
 def estimate_tokens(text: str) -> int:

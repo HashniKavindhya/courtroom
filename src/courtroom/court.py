@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 from courtroom.agents import build_prompt, default_mock_factory
 from courtroom.evidence import verify_ast_citation, verify_quote
+from courtroom.jury import JuryClient
 from courtroom.law import assemble_law
 from courtroom.opus_client import DEFAULT_COURT_MODEL, CourtClient
 from courtroom.replay_gate import load_outputs_map
@@ -277,6 +278,8 @@ def run_court_round(
     mode: str = "pipeline",
     repo_root: str | Path | None = None,
     response_factory: Callable[..., Any] | None = None,
+    jury: JuryClient | None = None,
+    jury_threshold: float = 0.92,
 ) -> dict[str, Any]:
     """Execute an Evaluation Court round across all documents in ours_path."""
     ours_map = load_outputs_map(ours_path)
@@ -461,22 +464,63 @@ def run_court_round(
                     }
                 )
 
-        # Step 5: Trial Judge (with void retry)
-        ruling = _run_judge_with_void_retry(
-            client=client,
-            mode=mode,
-            law_text=law_text,
-            doc_id=doc_id,
-            ours_clean=ours_clean,
-            b_clean=b_clean,
-            disputed_fields=disputed_fields,
-            adv_a=adv_a,
-            adv_b=adv_b,
-            fact_check=fact_check,
-            source_text=source_text,
-            repo_root=root_path,
-            factory=factory,
-        )
+        # Step 5: Optional System-1 Jury Fast-Path Triage -> System-2 Trial Judge
+        jury_triage: dict[str, Any] | None = None
+        fast_path_ruling: dict[str, Any] | None = None
+        if jury is not None:
+            jury_triage = jury.triage_trial(
+                doc_id=doc_id,
+                submission_a=ours_clean,
+                submission_b=b_clean,
+                fact_check=fact_check,
+                law_text=law_text,
+                confidence_threshold=jury_threshold,
+            )
+            win_party = jury_triage.get("winner")
+            winner_quotes = [
+                fc
+                for fc in fact_check
+                if fc.get("status") == "VERIFIED" and fc.get("party") == win_party
+            ]
+            if (
+                not jury_triage.get("escalate_to_judge")
+                and win_party in ("A", "B")
+                and winner_quotes
+            ):
+                fast_path_ruling = {
+                    "winner": win_party,
+                    "field_rulings": {},
+                    "decisive_quote": winner_quotes[0]["quote_or_ref"],
+                    "decisive_quote_verified": True,
+                    "retried": False,
+                    "accepted_but_wrong": False,
+                    "rationale": jury_triage["rationale"],
+                    "cited_rules": [],
+                    "decided_by": "jury_fast_path",
+                    "jury_triage": jury_triage,
+                }
+
+        if fast_path_ruling is not None:
+            ruling = fast_path_ruling
+        else:
+            ruling = _run_judge_with_void_retry(
+                client=client,
+                mode=mode,
+                law_text=law_text,
+                doc_id=doc_id,
+                ours_clean=ours_clean,
+                b_clean=b_clean,
+                disputed_fields=disputed_fields,
+                adv_a=adv_a,
+                adv_b=adv_b,
+                fact_check=fact_check,
+                source_text=source_text,
+                repo_root=root_path,
+                factory=factory,
+            )
+            if jury_triage is not None:
+                ruling["decided_by"] = "trial_judge"
+                ruling["jury_triage"] = jury_triage
 
         # Step 6: Optional Appeal
         appeal_record = None
@@ -589,6 +633,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--budget-usd", type=float, default=5.0)
     parser.add_argument("--provider", default="mock")
     parser.add_argument("--model", default=DEFAULT_COURT_MODEL)
+    parser.add_argument("--jury-provider", default="none", choices=["none", "auto", "mock", "host", "llm", "jev"])
+    parser.add_argument("--jury-threshold", type=float, default=0.92)
     args = parser.parse_args(argv)
 
     client = CourtClient(
@@ -598,6 +644,7 @@ def main(argv: list[str] | None = None) -> int:
         model=args.model,
         provider=args.provider,
     )
+    jury_client = None if args.jury_provider == "none" else JuryClient(backend=args.jury_provider)
     summary = run_court_round(
         ours_path=args.ours,
         manifest_path=args.manifest,
@@ -609,6 +656,8 @@ def main(argv: list[str] | None = None) -> int:
         appeals_path=args.appeals,
         mode=args.mode,
         repo_root=args.repo_root,
+        jury=jury_client,
+        jury_threshold=args.jury_threshold,
     )
     print(json.dumps(summary, indent=2))
     return 0 if summary["baseline_check"]["passed"] else 1

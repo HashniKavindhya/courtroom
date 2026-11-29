@@ -1,110 +1,87 @@
-<h1 align="center">⚖️ Courtroom</h1>
+# courtroom
 
-<p align="center">
-  <strong>Stop letting your AI coding agent grade its own homework.</strong><br>
-  An adversarial review layer for Claude Code, Antigravity, Cursor, Codex, and any MCP agent.
-</p>
+Adversarial review, deterministic fact-checking, and anti-drift guardrails for AI coding agents.
 
-<p align="center">
-  <a href="https://github.com/krishnanvignesh/courtroom/actions/workflows/ci.yml"><img src="https://github.com/krishnanvignesh/courtroom/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT">
-  <img src="https://img.shields.io/badge/MCP-ready-purple.svg" alt="MCP ready">
-  <img src="https://img.shields.io/badge/runs%20offline-%240.00-brightgreen" alt="Runs offline at $0.00">
-</p>
+[![CI](https://github.com/krishnanvignesh/courtroom/actions/workflows/ci.yml/badge.svg)](https://github.com/krishnanvignesh/courtroom/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-<p align="center">
-  <a href="https://krishnanvignesh.github.io/courtroom/"><strong>🌐 Website</strong></a> ·
-  <a href="#-quick-start-2-minutes"><strong>🚀 Quick Start</strong></a> ·
-  <a href="docs/HOW_IT_WORKS.md"><strong>📖 How It Works (Deep Dive)</strong></a>
-</p>
-
-<p align="center">
-  <img src="assets/hero-overview.png" width="900" alt="Courtroom overview">
-</p>
+[Website](https://krishnanvignesh.github.io/courtroom/) · [How it works](docs/HOW_IT_WORKS.md) · [Changelog](CHANGELOG.md)
 
 ---
 
-## The problem
+## Why this exists
 
-On a small script, your AI agent is great. On anything **complex** — a multi-service backend, a production web app, a data pipeline, an architecture change — it starts to:
+AI coding agents work well on isolated scripts. On multi-module codebases, web apps, and data pipelines, they fail in predictable ways: they approve their own plans, edit files outside the task, write tests that mirror their own bugs, drop architectural decisions from earlier sessions, and cite files or symbols that do not exist.
 
-- ✅ say *"all tests pass, everything verified!"* about its own work
-- 📄 cite files, functions, or docs that don't say what it claims
-- 💥 fix one bug and quietly edit five files it shouldn't touch
-- 🧠 forget decisions you made last week
-- 🏗️ add abstractions nobody asked for
+Courtroom separates the roles that propose, verify, and decide:
 
-A better prompt doesn't fix this. **A second opinion that can't be talked into agreeing does.**
+- **Prosecutor** challenges failure modes, concurrency issues, security risks, and side effects.
+- **Public Defender** challenges unnecessary abstractions, extra dependencies, and scope creep.
+- **The Bailiff** (`evidence.py`) runs in plain Python without an LLM. It checks verbatim HTML/text quotes, Python AST and TypeScript/JavaScript symbols, line ranges, and SHA-256 command outputs. Unverified citations are discarded before any judge sees them.
+- **The Jury** (`jury.py`) runs fast mid-task drift checks and high-confidence trial triage using your existing agent subscription, a fast model on your API key, or optional TypeSafe Jev (`Noul` / `Choice` / `Score`).
+- **Blinded Judge** (`opus_client.py`) reviews `Submission A` vs. `Submission B` with provenance labels stripped, grounded strictly in verified evidence and active law.
+- **Living Law** (`law.py`) stores append-only owner decisions, case-law precedents, enabled rules, and engineering conventions as versioned files in your repository.
 
-## The solution
-
-Courtroom runs every meaningful change through a short trial before and after it's built:
-
-| | Role | What it does |
-|---|---|---|
-| 🔴 | **Prosecutor** | Hunts for bugs, security holes, race conditions, and side effects |
-| 🔵 | **Public Defender** | Pushes back on over-engineering and scope creep |
-| 🟢 | **The Bailiff** | Plain Python, no AI. Checks that every quote, function, and line reference actually exists |
-| 🟣 | **Blinded Judge** | Decides on verified evidence only, without knowing whose work is whose |
-| 📜 | **Living Law** | Your decisions, saved in the repo, so the agent remembers them next session |
-
-```
- Plan ──► Prosecutor vs Defender ──► Judge approves ──► Build ──► $0 diff gate ──► Blind trial ──► Done
-            (before any code)                                    (catches surprises)  (verifies results)
-```
-
-<p align="center">
-  <img src="assets/before-after.png" width="900" alt="Without Courtroom vs With Courtroom">
-</p>
+![Without Courtroom vs With Courtroom](assets/before-after.png)
 
 ---
 
-## 🚀 Quick start (2 minutes)
+## Try it in 30 seconds
 
-**You need:** Python 3.11+ and [`uv`](https://docs.astral.sh/uv/getting-started/installation/).
-
-**1. Install**
+Requires Python 3.11+ and [`uv`](https://docs.astral.sh/uv/getting-started/installation/). No external API key is needed; offline `--provider mock` runs at `$0.00`.
 
 ```bash
 git clone https://github.com/krishnanvignesh/courtroom.git
 cd courtroom
 uv sync
+
+# Review uncommitted changes in any repository (or pass --staged / --diff-file)
+uv run courtroom review-diff --repo-root /path/to/your-repo
 ```
 
-**2. Add it to your agent** (pick one)
+---
+
+## Connect to your coding agent (zero extra API keys required)
+
+Courtroom works out of the box with subscription-based agents (Claude Code, Antigravity, Cursor, Codex). In its default `host` mode, Courtroom runs all deterministic Python checks locally (`$0.00`) and hands compact structured rubrics back to your host agent.
+
+1. Pick your agent setup:
 
 <details open>
-<summary><b>Claude Code</b></summary>
+<summary><strong>Claude Code</strong></summary>
 
 ```bash
-uv run courtroom render-skill --preset software-default --out /path/to/your-project/.claude/skills/courtroom/SKILL.md
+uv run courtroom render-skill --preset software-default --out /path/to/project/.claude/skills/courtroom/SKILL.md
+uv run courtroom install-hooks --dir /path/to/project --agent claude-code
 claude mcp add courtroom -- uv run --directory /path/to/courtroom courtroom mcp
 ```
 </details>
 
 <details>
-<summary><b>Antigravity</b></summary>
+<summary><strong>Antigravity</strong></summary>
 
 ```bash
 uv run courtroom render-skill --preset software-default --out ~/.gemini/antigravity/skills/courtroom/SKILL.md
+uv run courtroom install-hooks --dir /path/to/project --agent antigravity
 ```
-Then add the MCP block below to your `mcp_config.json`.
+Add the `mcpServers` block below to your `mcp_config.json`.
 </details>
 
 <details>
-<summary><b>Cursor</b></summary>
+<summary><strong>Cursor</strong></summary>
 
 ```bash
-uv run courtroom render-skill --preset software-default --out /path/to/your-project/.cursor/rules/courtroom.mdc
+uv run courtroom render-skill --preset software-default --out /path/to/project/.cursor/rules/courtroom.mdc
+uv run courtroom install-hooks --dir /path/to/project --agent cursor
 ```
-Then add the MCP block below to `.cursor/mcp.json`.
+Add the `mcpServers` block below to `.cursor/mcp.json`.
 </details>
 
 <details>
-<summary><b>Codex, Windsurf, Cline, or any MCP client</b></summary>
+<summary><strong>Codex, Windsurf, Cline, or any MCP client</strong></summary>
 
-Add the MCP block below to your client's MCP config.
+Add the `mcpServers` block below to your client's MCP configuration.
 </details>
 
 ```json
@@ -118,74 +95,85 @@ Add the MCP block below to your client's MCP config.
 }
 ```
 
-**3. Set up your project**
+2. Initialize governance files (`law/`, `plans/`, `tracker.md`, `SKILL.md`) in your project:
 
 ```bash
-uv run courtroom init --dir /path/to/your-project --preset software-default
+uv run courtroom init --dir /path/to/project --preset software-default
 ```
 
-That's it. Ask your agent for a change and it will plan it, put the plan through review, and verify the result before calling it done.
+Presets: `software-default` (backends, APIs, web apps, migrations), `arch-default` (RFCs and service boundaries), `boe-pipeline` (extraction and classification pipelines).
 
-> 💡 **No API key needed to try it.** Everything runs offline in mock mode at `$0.00`. Add `--provider anthropic`, `openai`, or `bedrock` when you want real model reviews.
+### 3-level Jury and provider configuration
 
-### Choose a preset
+- **Level 0 — Host mode (default when no API keys are set):** Runs deterministic checks locally and returns structured rubrics to your coding agent. Zero extra accounts or keys.
+- **Level 1 — Single-key auto-tiering:** If `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or AWS Bedrock credentials are present, Courtroom automatically routes fast Jury checks to a smaller model (`claude-haiku-4-5` / `gpt-4o-mini`) and reserves frontier models for contested Judges.
+- **Level 2 — Opt-in Jev Jury:** Install `pip install "agent-courtroom[jev]"` and set `TYPESAFE_API_KEY` to run ~100ms calibrated `Noul` / `Choice` / `Score` checks via TypeSafe Jev. Use `--provider mock` for deterministic `$0.00` CI runs.
 
-| Preset | Use it for |
-|---|---|
-| `software-default` | Backend services, APIs, **web apps**, refactors, migrations |
-| `arch-default` | Design docs, RFCs, service boundaries, data models |
-| `boe-pipeline` | Data extraction / classification pipelines checked against a sample set |
+---
+
+## How it keeps cost flat (`O(1)`)
+
+Running multiple review roles should not multiply token spend or grow with conversation length:
+
+```
+  Every edit / tool call ──► Layer 0: Bailiff + Blast-Radius + Circuit Breaker ($0.00, <10ms)
+                                │ (passes)
+                                ▼
+  Milestone checkpoints  ──► Layer 1: System-1 Jury (Host / Fast Model / Jev)
+                                │ (on_track >= 0.90 -> continue; hung or low-confidence -> escalate)
+                                ▼
+  High-stakes gates      ──► Layer 2: Prosecutor + Public Defender + Blinded Judge (cached, capped)
+```
+
+- **Task Docket + Circuit Breaker (`docket.py`):** Approved plans generate a `docket.json` tracking `allowed_files`, `forbidden_files`, open items, and `consecutive_failures`. Agents cannot declare completion while approved items remain open, and repeated failures trip a circuit breaker (`status="halted"`) instead of looping.
+- **MoE-style Sparse Law Routing (`route_law` in `law.py`):** Superseded decisions (`[SUPERSEDED]`) are omitted from prompts while `owner_decisions.md` stays strictly append-only on disk. Global invariants load first as a cache-friendly prefix, followed only by Top-K rules, precedents, and bounded `MEMORY_INDEX.json` lessons matching the files being touched.
+- **Hard budget cap and disk cache (`opus_client.py`):** Every model call is keyed by SHA-256 on disk (`$0.00` on cache hits) and checked against `--budget-usd` before execution (`BudgetExceededError`).
 
 ---
 
 ## Where it helps
 
-| You're building… | Without Courtroom | With Courtroom |
+| Task | Without Courtroom | With Courtroom |
 |---|---|---|
-| **A backend API** | Agent adds rate limiting and also edits billing code | Plan declares the allowed files; any edit outside them **fails the gate** |
-| **A web app** | "Refactor the checkout form" also breaks the auth flow | Independent tests are written from the spec alone, so they can't just match the implementation |
-| **An architecture change** | Agent proposes Kafka + 3 new services for 50 events/day | Public Defender asks for evidence the scale is real, and a simpler design wins |
-| **A data pipeline** | Agent says the new rule "works", but 1 in 10 records is wrong | Each disagreement goes to a blind trial with a verified source quote |
+| **Web checkout refactor** | Agent drops `savedCardId` and writes unit tests against its own new payload | Blinded Party B writes assertions from the spec alone; TypeScript Bailiff verifies symbols |
+| **Backend API feature** | Rate-limit PR also modifies `src/billing/webhooks.py` | `pre-edit` hook and `$0.00` blast-radius gate block edits outside `allowed_files` |
+| **Architecture RFC** | Proposes Kafka + 3 services for ~1,200 events/day | Public Defender cites recorded throughput exhibit; Postgres outbox wins and persists in `CASE_LAW.json` |
+| **Data pipeline rule** | Draft proposal leaks into output; 1 in 10 records misclassified | Disabled rules stay out of active law; contested docs go to a blinded trial with verified source quotes |
 
-👉 See full worked examples on the **[website](https://krishnanvignesh.github.io/courtroom/#cases)**.
+Interactive walkthrough on the [project website](https://krishnanvignesh.github.io/courtroom/#compare).
 
 ---
 
-## See it run
+## Reproduce the local sample run
 
-Try the included example, no setup or API keys needed:
+Run the 4-step lifecycle locally against [`examples/sample_workspace/`](examples/sample_workspace/) completely offline (`$0.00`):
 
 ```bash
+# 1. Plan hearing (auto-creates docket.json on approval)
 uv run courtroom plan challenge --plan examples/sample_workspace/plans/PLAN-001.json --law-dir examples/sample_workspace/law
-uv run courtroom plan judge --plan examples/sample_workspace/plans/PLAN-001.json --rebuttal examples/sample_workspace/plans/PLAN-001.rebuttal.json --law-dir examples/sample_workspace/law
+uv run courtroom plan judge --plan examples/sample_workspace/plans/PLAN-001.json --rebuttal examples/sample_workspace/plans/PLAN-001.rebuttal.json --law-dir examples/sample_workspace/law --docket .courtroom_data/docket.json
+
+# 2. Pipeline run + $0.00 replay & blast-radius gate
+uv run courtroom run-pipeline --manifest examples/sample_workspace/manifest.json --law-dir examples/sample_workspace/law --out ours-r1.json
+uv run courtroom replay-gate --baseline examples/sample_workspace/baseline.json --candidate ours-r1.json --expect DOC-001.status=GRANTED --plan examples/sample_workspace/plans/PLAN-001.json --changed-files law/rulebook.json
+
+# 3. Evaluation trial + inspection
+uv run courtroom trial --ours ours-r1.json --manifest examples/sample_workspace/manifest.json --law-dir examples/sample_workspace/law --out round-1 --budget-usd 5.0
+uv run courtroom report --round round-1
+uv run courtroom show-trial --round round-1 --id DOC-002
+
+# 4. Closing hearing + doc integrity check
+uv run courtroom closing --round round-1 --brief examples/sample_workspace/BRIEF.json --law-dir examples/sample_workspace/law --tracker examples/sample_workspace/tracker.md --budget-usd 2.0
+uv run courtroom doc-check --skill examples/sample_workspace/SKILL.md --law-dir examples/sample_workspace/law --require-rendered
 ```
 
-<p align="center">
-  <img src="assets/step1-plan-hearing.png" width="820" alt="Plan hearing output">
-</p>
-
-For the full four-step walkthrough, see **[How It Works](docs/HOW_IT_WORKS.md#10-end-to-end-walkthrough-real-output)**.
-
 ---
 
-## Why trust it?
+## Documentation
 
-- **Facts are checked in code, not by AI.** If a quote or function doesn't exist, the claim is thrown out.
-- **Cheap checks run first.** The diff and file-scope gate costs `$0.00` and runs before any paid review.
-- **Hard spending cap.** Every model call is cached and logged, and the run stops *before* it goes over `--budget-usd`.
-- **Everything is a file in your repo.** Plans, verdicts, and decisions are plain JSON/Markdown you can review in a PR.
-- **Tested.** CI runs on Linux and Windows across Python 3.11–3.13.
-
----
-
-## Learn more
-
-| | |
-|---|---|
-| 🌐 **[Website](https://krishnanvignesh.github.io/courtroom/)** | Visual overview, architecture, and examples |
-| 📖 **[How It Works](docs/HOW_IT_WORKS.md)** | Every role, gate, file format, CLI command, and MCP tool |
-| 🤝 **[Contributing](CONTRIBUTING.md)** | Dev setup and conventions |
-| 🔒 **[Security](SECURITY.md)** | Path confinement, blinding, budget guardrails |
-| 📝 **[Changelog](CHANGELOG.md)** | Release history |
-
-<p align="center"><sub>MIT Licensed · If Courtroom saves you from one bad merge, consider giving it a ⭐</sub></p>
+- [Website](https://krishnanvignesh.github.io/courtroom/) — visual overview, interactive *Without vs. With* walkthrough, and case files
+- [How It Works](docs/HOW_IT_WORKS.md) — full architecture, Bailiff rules, `O(1)` law routing, CLI reference, and all 11 MCP tools
+- [Contributing](CONTRIBUTING.md) — development setup and offline test instructions
+- [Security](SECURITY.md) — path confinement, provenance blinding, and budget guardrails
+- [Changelog](CHANGELOG.md) — release history (`v0.2.0`)
+- [License](LICENSE) — MIT
