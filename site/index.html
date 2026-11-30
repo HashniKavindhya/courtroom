@@ -59,14 +59,14 @@
         <a href="#setup" class="btn btn-outline">Set up in 2 minutes</a>
       </div>
       <p class="compat">
-        Works with Claude Code · Antigravity · Cursor · Codex · Any MCP client · <strong>$0 extra API keys required</strong>
+        Works with Claude Code · Antigravity · Cursor · Codex · Any MCP client · <strong>$0 extra API keys via Host Subagents, MCP Sampling, or Ollama</strong>
       </p>
     </div>
 
     <!-- Interactive Courtroom Stage -->
     <div class="stage-box" id="stageBox" aria-label="Interactive courtroom trial preview">
       <div class="stage-bar">
-        <span class="stage-title">LIVE CASE · PROMO CODE CHECKOUT</span>
+        <span class="stage-title">ILLUSTRATIVE CASE · PROMO CODE CHECKOUT</span>
         <div class="stage-controls">
           <button type="button" class="ctrl-btn" id="stagePrev" aria-label="Previous step">Prev</button>
           <button type="button" class="ctrl-btn" id="stageToggle" aria-label="Pause or play">Pause</button>
@@ -267,8 +267,8 @@
             <span class="role-kind">Pure code · $0.00</span>
           </div>
         </div>
-        <p>Never uses AI. Checks that every file path, function name, line range, and quote the agent cites actually exists.</p>
-        <p class="eng-detail"><code>evidence.py</code> · Python AST + TS/JS symbol check, HTML quote offsets, SHA-256 exhibits.</p>
+        <p>Never uses AI. Checks file paths, Python/TS/JS symbol spans, verbatim quotes, and SHA-256 command receipts.</p>
+        <p class="eng-detail"><code>evidence.py</code> · Rejects unverified plans deterministically; verifies <code>.courtroom_data/exhibits/</code> receipts.</p>
       </article>
 
       <article class="role-card" style="--accent: var(--brass)">
@@ -279,8 +279,8 @@
             <span class="role-kind">Fast watchdog</span>
           </div>
         </div>
-        <p>Checks mid-task whether edits still match the plan, and settles clear-cut disputes quickly without waking the Judge.</p>
-        <p class="eng-detail"><code>jury.py</code> · Auto-tiers across zero-key Host, fast LLM, or optional TypeSafe Jev.</p>
+        <p>Runs System-0 diff smells &amp; domain-drift checks, then delegates or auto-tiers to fast LLMs, Ollama, or Jev.</p>
+        <p class="eng-detail"><code>jury.py</code> · Detects <code>.skip</code>, <code>@ts-ignore</code>, <code>as any</code>, deleted assertions, and off-plan sensitive paths.</p>
       </article>
 
       <article class="role-card" style="--accent: var(--violet)">
@@ -291,8 +291,8 @@
             <span class="role-kind">Fair verdict</span>
           </div>
         </div>
-        <p>Never knows which output came from your main agent. Rules strictly on verified facts and saved project decisions.</p>
-        <p class="eng-detail"><code>opus_client.py</code> · Provenance-blinded via <code>blind_payload()</code>, cached &amp; budget-capped.</p>
+        <p>Provenance labels stripped and A/B slots randomized. Rules strictly on Bailiff-verified facts and active Law.</p>
+        <p class="eng-detail"><code>opus_client.py</code> · <code>blind_prompt_context()</code>, SHA-256 slot randomization, cached &amp; budget-capped.</p>
       </article>
 
       <article class="role-card" style="--accent: var(--brass)">
@@ -317,7 +317,7 @@
       <p class="eyebrow">Under the hood</p>
       <h2>Built for real engineering teams.</h2>
       <p>
-        Explore the three-tier cost architecture, worked examples across four domains, zero-key Jury tiering, and all 11 MCP tools.
+        Explore the three-tier cost architecture, worked examples across four domains, zero-key Host/Ollama tiering, and all 13 MCP tools.
       </p>
     </header>
 
@@ -325,7 +325,7 @@
       <button class="hood-tab active" type="button" data-hood="arch">Architecture &amp; O(1) Cost</button>
       <button class="hood-tab" type="button" data-hood="cases">Worked Case Files (4)</button>
       <button class="hood-tab" type="button" data-hood="tiers">Jury &amp; API Tiering</button>
-      <button class="hood-tab" type="button" data-hood="tools">CLI &amp; 11 MCP Tools</button>
+      <button class="hood-tab" type="button" data-hood="tools">CLI &amp; 13 MCP Tools</button>
     </div>
 
     <!-- PANEL 1: ARCHITECTURE -->
@@ -337,23 +337,23 @@
               <span class="tier-badge">LAYER 0 · EVERY EDIT</span>
               <strong>$0.00 · &lt;10ms · Pure Python</strong>
             </div>
-            <p>Bailiff (Python AST + TS/JS symbols + quote offsets) · Blast-Radius Gate (<code>allowed_files</code> / <code>forbidden_files</code>) · Retry Circuit Breaker (<code>docket.json</code>)</p>
+            <p>Bailiff (Python AST + TS/JS symbols/arrows + quote offsets + SHA-256 receipts) · Diff Smells (<code>.skip</code>, <code>@ts-ignore</code>, <code>as any</code>, deleted assertions) · Blast-Radius &amp; Circuit Breaker (<code>docket.json</code>)</p>
           </div>
           <div class="tier-arrow">▼ passes deterministic gates</div>
           <div class="tier tier-1">
             <div class="tier-head">
               <span class="tier-badge">LAYER 1 · MILESTONES &amp; FAST TRIAGE</span>
-              <strong>$0 (Host) or pennies · System-1 Jury</strong>
+              <strong>$0 (System-0 + Host/Ollama) or pennies · System-1 Jury</strong>
             </div>
-            <p>Mid-task alignment check (<code>on_track</code>, <code>scope_creep</code>, <code>drift_type</code>) and fast-path trial triage. High-confidence items settle without calling the Judge.</p>
+            <p>Domain-drift &amp; smell check (<code>on_track</code>, <code>scope_creep</code>, <code>drift_type</code>) + Host rubric / Fast LLM / Ollama / Jev. Fast-path trial triage skips the Judge when confidence is high.</p>
           </div>
-          <div class="tier-arrow">▼ contested, high-risk, or plan / closing gates</div>
+          <div class="tier-arrow">▼ contested, sensitive, or Tier-2 gates</div>
           <div class="tier tier-2">
             <div class="tier-head">
               <span class="tier-badge">LAYER 2 · HIGH-STAKES GATES</span>
-              <strong>Cached by SHA-256 · Hard --budget-usd cap</strong>
+              <strong>Host Subagents · Local Ollama · Cached API (--budget-usd cap)</strong>
             </div>
-            <p>Prosecutor vs. Public Defender · Blinded Plan / Trial / Closing Judges (<code>blind_payload()</code>) · <code>CASE_LAW.json</code> precedent recording</p>
+            <p>Prosecutor vs. Public Defender · Tier-1 Contracts (<code>contract.yaml</code>) · Software Blind Spec-to-Test (<code>blind-test</code>) · Blinded Judges (A/B slot-randomized, Bailiff hard-gated)</p>
           </div>
         </div>
 
@@ -361,8 +361,8 @@
           <h3>How token cost stays flat (<code>O(1)</code>) on long projects</h3>
           <ul>
             <li><strong>No growing chat history:</strong> Every hearing receives a fixed-size packet from <code>docket.json</code>—the goal, open items, 1-line folded summaries of done items, and the last 5 events. Turn 100 costs the same as Turn 1.</li>
-            <li><strong>MoE-style Sparse Law Router (<code>route_law</code>):</strong> Superseded owner decisions are omitted from prompts (while staying append-only on disk). Global invariants load first as a cache-friendly prefix, followed only by the Top-K precedents, rules, and <code>MEMORY_INDEX.json</code> lessons matching the files touched.</li>
-            <li><strong>Free fast-tracking:</strong> Isolated single-file tweaks (&le;25 diff lines on non-sensitive paths) bypass heavy Layer-2 review automatically.</li>
+            <li><strong>MoE-style Sparse Law Router (<code>route_law</code>):</strong> Wired across <code>plan_court</code>, <code>court</code>, <code>closing</code>, <code>docket</code>, and <code>review_diff</code>. Superseded decisions are omitted from prompts (append-only on disk), while global invariants load first followed by Top-K scoped rules and distilled <code>MEMORY_INDEX.json</code> lessons.</li>
+            <li><strong>Risk-adaptive fast-tracking:</strong> Isolated single-file tweaks (&le;25 diff lines on non-sensitive paths) short-circuit at Layer 0 (<code>$0.00</code>); brownfield edits can use lightweight Tier-1 <code>contract.yaml</code> instead of full 4-file JSON plans.</li>
           </ul>
         </div>
       </div>
@@ -407,26 +407,22 @@ Forbidden file touched: 'src/billing/webhooks.py' matches 'src/billing/**'</pre>
       <div class="case-panel" data-case-panel="web">
         <div class="case-grid">
           <div class="case-info">
-            <span class="case-tag">mode: software · TS/JS Bailiff + blind spec test</span>
-            <h3>Migrate CheckoutForm to React Hook Form</h3>
+            <span class="case-tag">mode: software · TS/JS Bailiff + blind-test runner</span>
+            <h3>Migrate CheckoutForm without breaking optional inputs or saved cards</h3>
             <ul>
-              <li><strong>TS Bailiff:</strong> Verifies <code>CheckoutService.submit</code> and <code>CheckoutPayload</code> in <code>.tsx</code> without guessing.</li>
+              <li><strong>TS Bailiff:</strong> Verifies <code>CheckoutService.submit</code> and multiline arrow functions in <code>.tsx</code> without guessing.</li>
               <li><strong>Party A (agent):</strong> Reports 14/14 self-written tests passing.</li>
-              <li><strong>Party B (blind):</strong> Writes tests solely from <code>PLAN-021</code> + Law and fails on missing <code>savedCardId</code>.</li>
-              <li><strong>Blinded Judge:</strong> Awards Submission B citing the verified plan requirement verbatim.</li>
+              <li><strong>Party B (<code>courtroom blind-test</code>):</strong> Sees only spec + extracted public interfaces (no implementation bodies) and probes optional blank inputs, clamping, and <code>savedCardId</code>.</li>
+              <li><strong>Bailiff Receipt:</strong> <code>blind-test verify</code> seals test exit code + SHA-256 digest in <code>.courtroom_data/exhibits/</code>.</li>
             </ul>
           </div>
-          <pre class="code-log"><span class="m">$ courtroom trial --ours ours-r1.json --law-dir law --out round-1 --budget-usd 3</span>
-=== Trial: checkout.saved_card (mode=software) ===
-  Submission A: 14/14 passing
-  Submission B: 1 failing spec assertion (payload.savedCardId)
+          <pre class="code-log"><span class="m">$ courtroom blind-test prepare --spec .courtroom_data/contract.yaml --interfaces src/checkout/CheckoutService.tsx --law-dir law</span>
+implementation_isolated=true  edge_cases=5 (blank_optional_inputs, numeric_bounds_clamping, ...)
+Host blind_tester prompt packet -&gt; .courtroom_data/blind_test_request.json
 
---- Bailiff Fact-Check ---
-  <span class="ok">[VERIFIED]</span> PLAN-021: "Existing saved-card checkout must continue to work"
-  <span class="ok">[VERIFIED]</span> src/checkout/CheckoutService.tsx:CheckoutService.submit
-
---- Blinded Judge Ruling ---
-  <span class="ok">Winner: B</span>  decided_by=trial_judge  ACCEPTED-but-wrong: False</pre>
+<span class="m">$ courtroom blind-test verify --cmd "npx vitest run tests/blind_spec.test.ts"</span>
+<span class="err">passed=False  exit_code=1</span>  receipt=.courtroom_data/exhibits/a84c...91d2.json
+FAIL: expected blank optional discount input to default to 0%, got NaN</pre>
         </div>
       </div>
 
@@ -436,17 +432,19 @@ Forbidden file touched: 'src/billing/webhooks.py' matches 'src/billing/**'</pre>
             <span class="case-tag">mode: architecture · illustrative scenario</span>
             <h3>RFC-007: Event-driven order notifications</h3>
             <ul>
-              <li><strong>Public Defender:</strong> Cites SHA-256 verified exhibit <code>E3</code> showing ~1,240 orders/day—Kafka is speculative scale.</li>
+              <li><strong>Public Defender:</strong> Cites SHA-256 Bailiff receipt <code>E3</code> showing ~1,240 orders/day—Kafka is speculative scale.</li>
               <li><strong>Prosecutor:</strong> Points out an outbox needs an idempotency key for at-least-once delivery.</li>
               <li><strong>Precedent Saved:</strong> <code>PREC-004</code> is recorded in <code>CASE_LAW.json</code> so future sessions inherit the decision automatically.</li>
             </ul>
           </div>
-          <pre class="code-log"><span class="m">$ courtroom plan challenge --plan plans/RFC-007.md --law-dir law</span>
+          <pre class="code-log"><span class="m">$ courtroom bailiff run --cmd "python scripts/throughput_probe.py"</span>
+<span class="ok">[VERIFIED]</span> exit_code=0  sha256=9f2c...e41a  receipt=.courtroom_data/exhibits/9f2c...e41a.json
+
+<span class="m">$ courtroom plan challenge --plan plans/RFC-007.md --law-dir law</span>
   [OBJ-1 · PUBLIC_DEFENDER · major] Kafka + registry for ~1.2k events/day exceeds E3 evidence.
   [OBJ-2 · PROSECUTOR · major] Outbox consumers lack idempotency key.
 
 <span class="m">$ courtroom plan judge --plan plans/RFC-007.md --rebuttal plans/RFC-007.rebuttal.json --law-dir law</span>
-  <span class="ok">[VERIFIED]</span> E3 command exhibit (exit=0, sha256=9f2c...e41a)
 Plan verdict: overall=approved_with_conditions
 + CASE_LAW.json :: PREC-004 "Prefer transactional outbox below 100 events/s."</pre>
         </div>
@@ -456,26 +454,26 @@ Plan verdict: overall=approved_with_conditions
         <div class="case-grid">
           <div class="case-info">
             <span class="case-tag tag-real">mode: pipeline · real output from examples/sample_workspace</span>
-            <h3>Enable R-GRANT for regulatory notices</h3>
+            <h3>Enable R-GRANT for regulatory notices (offline --provider mock)</h3>
             <ul>
               <li><strong>Replay Gate ($0.00):</strong> Confirms only <code>DOC-001.status</code> moves <code>PENDING -&gt; GRANTED</code> with zero blast-radius violations.</li>
-              <li><strong>DOC-002 Trial ($0.0620 total):</strong> Disabled rule <code>R-REVOKE-PROPOSAL</code> stays out of active law; Bailiff verifies offset 38 and Judge routes gap to <code>PLAN-002</code>.</li>
-              <li><strong>Doc Integrity:</strong> <code>doc_check.py --require-rendered</code> passes.</li>
+              <li><strong>DOC-002 Trial ($0.00 real / ~$0.0620 simulated):</strong> Disabled rule <code>R-REVOKE-PROPOSAL</code> stays out of active law; Bailiff verifies offset 38 and Judge routes gap to <code>PLAN-002</code>.</li>
+              <li><strong>Doc Integrity:</strong> <code>doc-check --require-rendered</code> passes.</li>
             </ul>
           </div>
-          <pre class="code-log"><span class="m">$ courtroom replay-gate --baseline examples/sample_workspace/baseline.json --candidate ours-r1.json --expect DOC-001.status=GRANTED --plan examples/sample_workspace/plans/PLAN-001.json --changed-files law/rulebook.json</span>
+          <pre class="code-log"><span class="m">$ courtroom replay-gate --baseline examples/sample_workspace/baseline.json --candidate .courtroom_data/ours-r1.json --expect DOC-001.status=GRANTED --plan examples/sample_workspace/plans/PLAN-001.json --changed-files law/rulebook.json</span>
 <span class="ok">passed=True</span>  total_diffs=1  matched=DOC-001.status: PENDING -&gt; GRANTED
 unpredicted_diffs=[]  blast_radius_violations=[]
 
-<span class="m">$ courtroom show-trial --round round-1 --id DOC-002</span>
+<span class="m">$ courtroom show-trial --round .courtroom_data/round-1 --id DOC-002</span>
   Party A (ours): {"status": "PENDING"}
   Party B (independent): {"status": "REVOKED"}
   <span class="ok">[VERIFIED]</span> Party B: "REVOKED due to expired bond." (offset 38)
   <span class="ok">Winner: B</span>
 
-<span class="m">$ courtroom report --round round-1</span>
+<span class="m">$ courtroom report --round .courtroom_data/round-1</span>
   Agreements: 1   Contested: 1   ACCEPTED-but-wrong: 0
-  Round Cost: $0.0620   Baseline Check: PASS</pre>
+  Round Cost: $0.0000 (offline mock; simulated ~$0.0620)   Baseline Check: PASS</pre>
         </div>
       </div>
     </div>
@@ -484,60 +482,64 @@ unpredicted_diffs=[]  blast_radius_violations=[]
     <div class="hood-panel" data-hood-panel="tiers">
       <div class="tiers-grid">
         <article class="tier-card">
-          <span class="badge badge-good">LEVEL 0 · DEFAULT</span>
-          <h3>Host-Agent Mode</h3>
-          <p class="tier-sub">Claude Code · Antigravity · Cursor · Codex subscriptions</p>
-          <p>Zero extra API keys or accounts. Courtroom executes all System-0 checks locally and returns a compact <code>host_prompt</code> rubric so your existing agent evaluates within its session.</p>
-          <code>backend="host" · $0 extra</code>
+          <span class="badge badge-good">LEVEL 0 · ZERO EXTRA KEYS</span>
+          <h3>System-0 + Host Subagents / Ollama</h3>
+          <p class="tier-sub">Claude Code · Antigravity · Cursor · Codex · Local Ollama</p>
+          <p>System-0 runs Bailiff, diff smells, domain checks, and hooks at <code>$0.00</code>. Hearings emit blinded <code>awaiting_host_review</code> packets for isolated subagents (or MCP sampling / local <code>OLLAMA_HOST</code>) and record via <code>record-challenge</code> / <code>record-verdict</code>.</p>
+          <code>backend="host" / "openai_compat" · $0 extra</code>
         </article>
         <article class="tier-card">
           <span class="badge badge-info">LEVEL 1 · ONE KEY</span>
           <h3>Single-Key Auto-Tiering</h3>
           <p class="tier-sub">Existing ANTHROPIC_API_KEY, OPENAI_API_KEY, or Bedrock</p>
-          <p><code>auto_detect_provider_and_models()</code> detects your single key and automatically routes fast Jury checks to <code>claude-haiku-4-5</code> or <code>gpt-4o-mini</code> while keeping frontier models for Judges.</p>
+          <p><code>auto_detect_provider_and_models()</code> detects your single key and routes fast Jury checks to <code>claude-haiku-4-5</code> / <code>gpt-4o-mini</code> while reserving frontier models (<code>claude-sonnet-4-6</code> / <code>gpt-5</code>) for Judges.</p>
           <code>backend="llm" · auto-split</code>
         </article>
         <article class="tier-card">
-          <span class="badge badge-warn">LEVEL 2 · OPT-IN TURBO</span>
-          <h3>TypeSafe Jev Jury</h3>
-          <p class="tier-sub">pip install "agent-courtroom[jev]" + TYPESAFE_API_KEY</p>
-          <p>Upgrades System-1 to non-generative <code>Noul</code>, <code>Choice</code>, and <code>Score</code> calibrated probabilities (~100ms, zero JSON-parsing variance). Offline <code>mock</code> remains the CI default.</p>
-          <code>backend="jev" · optional extra</code>
+          <span class="badge badge-warn">LEVEL 2 · JEV &amp; MOCK CI</span>
+          <h3>TypeSafe Jev or Offline Mock</h3>
+          <p class="tier-sub">pip install "agent-courtroom[jev]" · --provider mock</p>
+          <p>Upgrades System-1 to non-generative <code>Noul</code>, <code>Choice</code>, and <code>Score</code> calibrated probabilities (~100ms). Pass <code>--provider mock</code> for deterministic <code>$0.00</code> offline CI tests (always logs <code>cost_usd: 0.0</code>, <code>simulated: true</code>).</p>
+          <code>backend="jev" / "mock"</code>
         </article>
       </div>
     </div>
 
-    <!-- PANEL 4: CLI & 11 MCP TOOLS -->
+    <!-- PANEL 4: CLI & 13 MCP TOOLS -->
     <div class="hood-panel" data-hood-panel="tools">
       <div class="tools-split">
         <div class="tools-col">
-          <h3>11 Stdio MCP Tools (<code>courtroom mcp</code>)</h3>
+          <h3>13 Stdio MCP Tools (<code>courtroom mcp</code>)</h3>
           <ul class="tool-list">
-            <li><code>court_review_diff</code><span>Zero-setup diff review</span></li>
+            <li><code>court_review_diff</code><span>System-0 smells + diff review</span></li>
+            <li><code>court_contract</code><span>Tier-1 lightweight brownfield contract</span></li>
+            <li><code>court_blind_test</code><span>Software blind spec-to-test runner</span></li>
             <li><code>court_docket_checkpoint</code><span>Layer-0 guard + completion gate</span></li>
             <li><code>court_jury_evaluate</code><span>System-1 anti-drift triage</span></li>
             <li><code>court_route_law</code><span>O(1) MoE sparse law router</span></li>
-            <li><code>court_verify_evidence</code><span>Python &amp; TS/JS Bailiff checks</span></li>
+            <li><code>court_verify_evidence</code><span>Bailiff AST, quotes &amp; receipts</span></li>
             <li><code>court_assemble_law</code><span>Full Parts 0–3 law assembly</span></li>
             <li><code>court_challenge</code><span>Prosecutor + Defender challenge</span></li>
-            <li><code>court_judge</code><span>Blinded plan verdict + docket</span></li>
+            <li><code>court_judge</code><span>Blinded verdict + Bailiff gate + docket</span></li>
             <li><code>court_replay_gate</code><span>$0 diff &amp; blast-radius gate</span></li>
             <li><code>court_trial_round</code><span>Blinded trial + fast-path triage</span></li>
-            <li><code>court_closing</code><span>Loss grouping &amp; closing ruling</span></li>
+            <li><code>court_closing</code><span>Loss grouping, closing &amp; lessons</span></li>
           </ul>
         </div>
         <div class="tools-col">
           <h3>Core CLI Commands</h3>
           <pre class="code-log">courtroom review-diff [--staged] [--deep]
+courtroom contract create --goal "..." --allowed src/app.ts
+courtroom blind-test prepare --spec .courtroom_data/contract.yaml
+courtroom blind-test verify --cmd "pytest tests/test_blind.py"
+courtroom bailiff run --cmd "pytest" | verify --ref file:Symbol
 courtroom install-hooks --dir . --agent all
+courtroom doctor --dir .
 courtroom init --dir . --preset software-default
-courtroom plan challenge --plan PLAN.json --law-dir law
-courtroom plan judge --plan PLAN.json --rebuttal REB.json --law-dir law --docket .courtroom_data/docket.json
-courtroom docket checkpoint --docket .courtroom_data/docket.json --files src/app.py
-courtroom jury detect
-courtroom law --law-dir law --route --changed-files src/app.py
-courtroom trial --ours ours.json --manifest manifest.json --law-dir law --out round-1 --jury-provider auto
-courtroom closing --round round-1 --brief BRIEF.json --law-dir law</pre>
+courtroom plan challenge|judge|record-challenge|record-verdict
+courtroom docket checkpoint --files src/app.py
+courtroom jury detect | drift
+courtroom law --law-dir law --route --changed-files src/app.py</pre>
         </div>
       </div>
     </div>
@@ -563,7 +565,7 @@ courtroom closing --round round-1 --brief BRIEF.json --law-dir law</pre>
 cd courtroom
 uv sync</pre>
         </div>
-        <p class="muted small">Optional: run <code>uv run pytest -v</code> to verify all 39 offline tests pass.</p>
+        <p class="muted small">Optional: run <code>uv run pytest -v</code> and <code>uv run courtroom doctor</code> to verify your environment.</p>
       </article>
 
       <article class="setup-card">
@@ -583,9 +585,9 @@ claude mcp add courtroom -- uv run --directory /path/to/courtroom courtroom mcp<
         </div>
         <div class="code-wrap agent-panel" data-agent-panel="agy">
           <button class="copy-btn" type="button">Copy</button>
-          <pre>uv run courtroom render-skill --preset software-default --out ~/.gemini/antigravity/skills/courtroom/SKILL.md
+          <pre>uv run courtroom render-skill --preset software-default --out /path/to/project/.agents/skills/courtroom/SKILL.md
 uv run courtroom install-hooks --dir /path/to/project --agent antigravity
-# Add the MCP JSON block to mcp_config.json</pre>
+# Writes .agents/hooks.json; add MCP JSON block to mcp_config.json</pre>
         </div>
         <div class="code-wrap agent-panel" data-agent-panel="cursor">
           <button class="copy-btn" type="button">Copy</button>
@@ -608,14 +610,14 @@ uv run courtroom install-hooks --dir /path/to/project --agent cursor
 
       <article class="setup-card">
         <span class="setup-step">3 · First run</span>
-        <h3>Review a diff or init a workspace</h3>
+        <h3>Review a diff, contract, or init workspace</h3>
         <div class="code-wrap">
           <button class="copy-btn" type="button">Copy</button>
-          <pre># Try on current git changes immediately:
+          <pre># Check current git + untracked changes ($0.00 System-0):
 uv run courtroom review-diff --repo-root /path/to/project
 
-# Or initialize full project governance:
-uv run courtroom init --dir /path/to/project --preset software-default</pre>
+# Or lightweight Tier-1 brownfield contract:
+uv run courtroom contract create --goal "Add discount" --allowed src/invoice.ts</pre>
         </div>
         <p class="muted small">Presets: <code>software-default</code>, <code>arch-default</code>, <code>boe-pipeline</code>.</p>
       </article>
@@ -624,20 +626,20 @@ uv run courtroom init --dir /path/to/project --preset software-default</pre>
     <div class="faq-block">
       <h3>Common questions</h3>
       <details class="faq-item">
-        <summary>Do I need extra API keys (like Jev or a second LLM) if I already pay for Claude or ChatGPT?</summary>
-        <p>No. In default Host mode, Courtroom runs all code checks locally at $0.00 and returns compact rubrics for your existing agent to evaluate. Single-key users get automatic fast/frontier splitting, and TypeSafe Jev is strictly an optional add-on.</p>
+        <summary>Do I need extra API keys if I already pay for Claude, Cursor, or Antigravity?</summary>
+        <p>No. System-0 checks (Bailiff AST/quote/receipt verification, diff smells, blast-radius hooks, replay gate, and contracts) run locally at $0.00. Adversarial LLM roles use Host-Subagent prompt packets (awaiting_host_review), MCP sampling, or local Ollama (OLLAMA_HOST) without extra keys—and never auto-approve UNVERIFIED evidence.</p>
+      </details>
+      <details class="faq-item">
+        <summary>When should I use full hearings vs. lightweight contracts or fast-track?</summary>
+        <p>Tiny 1-file tweaks (&le;25 lines, non-sensitive) fast-track automatically at Layer 0 ($0.00). Greenfield UI prototyping is best served by normal tests/Playwright without 4-file plan ceremony. Brownfield tasks use Tier-1 <code>courtroom contract</code>, while sensitive paths (<code>auth</code>, <code>billing</code>, <code>migrations</code>), RFCs, and rule pipelines get full Tier-2 adversarial hearings.</p>
       </details>
       <details class="faq-item">
         <summary>Will costs grow as my project history and rules get larger?</summary>
-        <p>No. Hearings never replay raw chat transcripts. Context comes from a fixed-size Task Docket packet plus the MoE-style Sparse Law Router, which omits superseded decisions and activates only global invariants plus the Top-K rules matching changed files.</p>
-      </details>
-      <details class="faq-item">
-        <summary>Isn’t this heavy for a tiny typo fix?</summary>
-        <p>Tiny isolated edits (&le;1 file, &le;25 diff lines on non-sensitive paths) are automatically fast-tracked at Layer 0 ($0.00). Full hearings and blind trials kick in when changes span multiple files, touch auth/billing/migrations, or alter system architecture.</p>
+        <p>No. Hearings never replay raw chat transcripts. Context comes from a fixed-size Task Docket packet plus <code>route_law()</code> (wired across plan, trial, and closing), which omits superseded decisions and activates only global invariants plus Top-K rules matching changed files.</p>
       </details>
       <details class="faq-item">
         <summary>How is this different from telling an agent “act like a senior engineer”?</summary>
-        <p>A prompt adjusts tone, not verification. Under pressure, a single persona still invents quotes and drifts out of scope. Courtroom enforces separate advocacy, pure-code Bailiff checks, file-boundary hooks, and append-only repository law.</p>
+        <p>A prompt adjusts tone, not verification. Under pressure, a single persona still invents quotes, skips tests, and drifts out of scope. Courtroom enforces Bailiff AST/quote/receipt checks, diff-smell blocks, file-boundary hooks, blind spec tests, and append-only repository law.</p>
       </details>
     </div>
   </div>

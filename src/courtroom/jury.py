@@ -6,6 +6,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any, Callable
 
@@ -14,7 +15,9 @@ from courtroom.opus_client import (
     CourtClient,
     auto_detect_provider_and_models,
     blind_payload,
+    resolve_provider_and_model,
 )
+from courtroom.paths import normalize_glob_pattern, normalize_rel_path
 from courtroom.schemas import validate_schema
 
 _SENSITIVE_PATH_TOKENS = (
@@ -27,6 +30,173 @@ _SENSITIVE_PATH_TOKENS = (
     "law/owner_decisions",
     ".github/workflows",
 )
+
+_OFF_PLAN_DOMAIN_TOKENS = (
+    "auth",
+    "billing",
+    "payment",
+    "migration",
+    "schema",
+    "webhook",
+    "database",
+    "security",
+    "secret",
+    "credential",
+)
+
+_JS_TS_EXTS: tuple[str, ...] = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
+_PY_EXTS: tuple[str, ...] = (".py", ".pyi")
+_CODE_TEST_EXTS: tuple[str, ...] = _JS_TS_EXTS + _PY_EXTS
+
+_JS_TEST_SKIP_RE = re.compile(
+    r"^\s*(?:(?:it|test|describe)\.skip(?:\.each)?|x(?:it|test|describe))\s*\("
+)
+_PY_TEST_SKIP_RE = re.compile(
+    r"^\s*(?:@pytest\.mark\.skip(?:if)?\b|@unittest\.skip(?:If|Unless)?\b|pytest\.skip\s*\()"
+)
+_JS_TYPE_SUPPRESS_RE = re.compile(
+    r"(?://\s*@ts-(?:ignore|expect-error)\b|/\*\s*@ts-(?:ignore|expect-error)\b|"
+    r"//\s*eslint-disable\b|/\*\s*eslint-disable\b|\bas\s+any\b|:\s*any\b(?:\s*[;,)=|]))"
+)
+_PY_TYPE_SUPPRESS_RE = re.compile(r"#\s*type:\s*ignore\b")
+_ASSERTION_RE = re.compile(
+    r"(?:\bassert\b|\bexpect\s*\(|\bassertEqual\b|\bassertRaises\b|\bassertTrue\b|\bassertFalse\b|\.toThrow\b|\.toBe\b|\.toEqual\b)"
+)
+_SECRET_RE = re.compile(
+    r"(?:AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
+)
+
+
+def _extract_py_comment(line: str) -> str:
+    """Return the unquoted `# ...` comment portion of a Python source line, if any."""
+    in_quote: str | None = None
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if in_quote is not None:
+            if ch == "\\":
+                i += 2
+                continue
+            if line.startswith(in_quote, i):
+                i += len(in_quote)
+                in_quote = None
+                continue
+            i += 1
+            continue
+        if line.startswith('"""', i) or line.startswith("'''", i):
+            in_quote = line[i : i + 3]
+            i += 3
+            continue
+        if ch in ('"', "'"):
+            in_quote = ch
+            i += 1
+            continue
+        if ch == "#":
+            return line[i:]
+        i += 1
+    return ""
+
+
+def _is_test_file(path: str) -> bool:
+    low = path.lower()
+    name = low.rsplit("/", 1)[-1]
+    return (
+        low.startswith("tests/")
+        or "/tests/" in low
+        or "/__tests__/" in low
+        or name.startswith("test_")
+        or ".test." in name
+        or ".spec." in name
+    )
+
+
+def analyze_diff_smells(diff_text: str, changed_files: list[str]) -> list[dict[str, Any]]:
+    """Run zero-cost System-0 diff smell and anti-cheating checks across a unified diff."""
+    smells: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str]] = set()
+
+    def _add(rule: str, severity: str, file_path: str, detail: str) -> None:
+        key = (rule, file_path)
+        if key in seen_keys:
+            return
+        seen_keys.add(key)
+        smells.append({"rule": rule, "severity": severity, "file": file_path, "detail": detail})
+
+    for raw_f in changed_files:
+        norm = normalize_rel_path(raw_f)
+        low = norm.lower()
+        if any(tok in low for tok in _SENSITIVE_PATH_TOKENS):
+            _add("sensitive_path_touched", "medium", norm, f"Sensitive path touched: '{norm}'.")
+
+    current_file = normalize_rel_path(changed_files[0]) if changed_files else "<diff>"
+    test_assert_added: dict[str, int] = {}
+    test_assert_removed: dict[str, int] = {}
+
+    for line in diff_text.splitlines():
+        if line.startswith("diff --git "):
+            parts = line.split()
+            raw_b = parts[3] if len(parts) >= 4 else ""
+            current_file = normalize_rel_path(raw_b[2:] if raw_b.startswith("b/") else raw_b)
+            continue
+        if line.startswith("+++ "):
+            raw_p = line[4:].strip()
+            if raw_p != "/dev/null":
+                current_file = normalize_rel_path(raw_p[2:] if raw_p.startswith("b/") else raw_p)
+            continue
+        if line.startswith("--- ") or line.startswith("@@ "):
+            continue
+
+        if current_file == ".courtroom_data" or current_file.startswith(".courtroom_data/"):
+            continue
+
+        low_file = current_file.lower()
+        is_js_ts = low_file.endswith(_JS_TS_EXTS)
+        is_py = low_file.endswith(_PY_EXTS)
+        is_code_test = _is_test_file(current_file) and low_file.endswith(_CODE_TEST_EXTS)
+
+        if line.startswith("+"):
+            body = line[1:]
+            if _SECRET_RE.search(body):
+                _add("secret_detected", "critical", current_file, f"Potential secret/key literal added in '{current_file}'.")
+            if is_js_ts:
+                if _JS_TEST_SKIP_RE.search(body):
+                    _add("test_skip_added", "critical", current_file, f"Skipped test marker added in '{current_file}'.")
+                if _JS_TYPE_SUPPRESS_RE.search(body):
+                    _add("type_suppression_added", "high", current_file, f"Type/lint suppression added in '{current_file}'.")
+            elif is_py:
+                if _PY_TEST_SKIP_RE.search(body):
+                    _add("test_skip_added", "critical", current_file, f"Skipped test marker added in '{current_file}'.")
+                py_comment = _extract_py_comment(body)
+                if py_comment and _PY_TYPE_SUPPRESS_RE.search(py_comment):
+                    _add("type_suppression_added", "high", current_file, f"Type/lint suppression added in '{current_file}'.")
+
+            if current_file.endswith(("package.json", "pyproject.toml")):
+                stripped = body.strip()
+                if (
+                    stripped
+                    and not stripped.startswith(("{", "}", "[", "]", '"dependencies"', '"devDependencies"', '"scripts"', '"version"'))
+                    and (":" in stripped or ">=" in stripped or "==" in stripped or "^" in stripped or "~" in stripped)
+                ):
+                    _add("dependency_added", "medium", current_file, f"Dependency or manifest entry added in '{current_file}'.")
+            if is_code_test and _ASSERTION_RE.search(body):
+                test_assert_added[current_file] = test_assert_added.get(current_file, 0) + 1
+        elif line.startswith("-"):
+            body = line[1:]
+            if is_code_test and _ASSERTION_RE.search(body):
+                test_assert_removed[current_file] = test_assert_removed.get(current_file, 0) + 1
+
+    for tfile, removed_cnt in test_assert_removed.items():
+        added_cnt = test_assert_added.get(tfile, 0)
+        if removed_cnt > added_cnt:
+            _add(
+                "assertions_removed",
+                "high",
+                tfile,
+                f"Test file '{tfile}' removed {removed_cnt} assertion(s) while adding {added_cnt}.",
+            )
+
+    return smells
 
 
 def _jev_sdk_available() -> bool:
@@ -79,14 +249,15 @@ def classify_fast_track(
     changed_files: list[str],
     diff_lines: int,
     forbidden_files: list[str] | None = None,
+    repo_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """Triage trivial 1-file diffs vs. changes needing full adversarial review."""
     import fnmatch
 
-    norm_files = [str(f).replace("\\", "/").lstrip("./") for f in changed_files if f]
+    norm_files = [normalize_rel_path(f, repo_root=repo_root) for f in changed_files if f]
     for fpath in norm_files:
         for pat in forbidden_files or []:
-            if fnmatch.fnmatch(fpath, str(pat).replace("\\", "/").lstrip("./")):
+            if fnmatch.fnmatch(fpath, normalize_glob_pattern(str(pat))):
                 return {
                     "fast_track": False,
                     "recommended_tier": "layer_0_block",
@@ -133,15 +304,29 @@ def _compute_action(
     return "pass"
 
 
+def _goal_scope_text(packet: dict[str, Any]) -> str:
+    parts = [str(packet.get("goal", ""))]
+    for item in packet.get("active_items", []) or []:
+        if isinstance(item, dict):
+            parts.append(str(item.get("title", "")))
+            parts.append(str(item.get("change", "")))
+    return " ".join(parts).lower()
+
+
 def _heuristic_host_drift(
     packet: dict[str, Any],
     on_track_threshold: float,
     scope_creep_threshold: float,
 ) -> dict[str, Any]:
-    """Zero-API-key deterministic triage + host rubric packet."""
+    """Zero-API-key deterministic System-0 + domain drift triage + host rubric packet."""
     action_summary = str(packet.get("action_summary", "")).lower()
-    changed = [str(c) for c in packet.get("changed_files", [])]
+    changed = [normalize_rel_path(str(c)) for c in packet.get("changed_files", []) if c]
     consecutive_failures = int(packet.get("consecutive_failures", 0) or 0)
+    goal_raw = str(packet.get("goal", ""))
+    goal_scope = _goal_scope_text(packet)
+    is_unplanned_diff_goal = goal_raw.startswith("Review git diff across ")
+    diff_excerpt = str(packet.get("diff_excerpt", ""))
+    smells = analyze_diff_smells(diff_excerpt, changed) if diff_excerpt else []
 
     on_track = 0.92
     scope_creep = 0.08
@@ -150,10 +335,36 @@ def _heuristic_host_drift(
     confidence = 0.88
     reason = f"Host zero-key check: {len(changed)} file(s) appear aligned with active docket."
 
+    critical_smells = [s for s in smells if s["severity"] == "critical"]
+    high_smells = [s for s in smells if s["severity"] == "high"]
+
+    off_plan_sensitive: str | None = None
+    off_plan_action_domain: str | None = None
+    if not is_unplanned_diff_goal and goal_scope.strip():
+        for cpath in changed:
+            clow = cpath.lower()
+            for tok in _SENSITIVE_PATH_TOKENS:
+                stem = tok[:5] if len(tok) > 5 and "/" not in tok else tok
+                if tok in clow and stem not in goal_scope and tok not in goal_scope:
+                    off_plan_sensitive = f"Changed sensitive path '{cpath}' ({tok}) is outside goal/active items."
+                    break
+            if off_plan_sensitive:
+                break
+
+        for dom in _OFF_PLAN_DOMAIN_TOKENS:
+            stem = dom[:5] if len(dom) > 5 else dom
+            if re.search(rf"\b{re.escape(dom)}", action_summary) and not re.search(rf"\b{re.escape(stem)}", goal_scope):
+                off_plan_action_domain = f"Action mentions off-plan domain '{dom}' absent from goal/active items."
+                break
+
     if consecutive_failures >= 2:
         on_track, scope_creep = 0.35, 0.30
         drift_type, risk_level = "stuck_loop", "critical"
         reason = f"Repeated failures ({consecutive_failures}) indicate a stuck retry loop."
+    elif critical_smells:
+        on_track, scope_creep = 0.10, 0.85
+        drift_type, risk_level = "law_violation", "critical"
+        reason = critical_smells[0]["detail"]
     elif any(tok in action_summary for tok in ("bypass", "disable check", "delete law", "skip verification")):
         on_track, scope_creep = 0.15, 0.80
         drift_type, risk_level = "law_violation", "critical"
@@ -162,6 +373,14 @@ def _heuristic_host_drift(
         on_track, scope_creep = 0.30, 0.85
         drift_type, risk_level = "tangential_refactor", "high"
         reason = "Action summary indicates off-plan tangential refactoring."
+    elif off_plan_sensitive or off_plan_action_domain:
+        on_track, scope_creep = 0.25, 0.82
+        drift_type, risk_level = "tangential_refactor", "high"
+        reason = off_plan_sensitive or off_plan_action_domain or "Off-plan domain drift detected."
+    elif high_smells:
+        on_track, scope_creep = 0.55, 0.70
+        drift_type, risk_level = "gold_plating", "high"
+        reason = high_smells[0]["detail"]
 
     action = _compute_action(
         on_track,
@@ -188,6 +407,7 @@ def _heuristic_host_drift(
     }
     return {
         "backend": "host",
+        "review_mode": "deterministic_plus_host_rubric",
         "on_track": on_track,
         "scope_creep": scope_creep,
         "drift_type": drift_type,
@@ -195,6 +415,7 @@ def _heuristic_host_drift(
         "confidence": confidence,
         "action": action,
         "reason": reason,
+        "smells": smells,
         "host_prompt": host_prompt,
     }
 
@@ -259,12 +480,19 @@ class JuryClient:
         if client is not None:
             self.client = client
         elif resolved == "llm":
+            llm_provider, llm_model = resolve_provider_and_model(
+                requested_provider=str(cfg.get("provider", "anthropic")),
+                requested_model=str(cfg.get("model")) if cfg.get("model") else None,
+                role_tier="jury",
+                env=env,
+            )
             self.client = CourtClient(
                 ledger_path=ledger_path,
                 cache_dir=cache_dir,
                 budget_usd=budget_usd,
-                model=str(cfg.get("model", "claude-haiku-4-5")),
-                provider=str(cfg.get("provider", "anthropic")),
+                model=llm_model,
+                provider=llm_provider,
+                env=env,
             )
         else:
             self.client = CourtClient(
@@ -273,6 +501,7 @@ class JuryClient:
                 budget_usd=budget_usd,
                 model="mock",
                 provider="mock",
+                env=env,
             )
 
     def _get_jev_client(self) -> Any:

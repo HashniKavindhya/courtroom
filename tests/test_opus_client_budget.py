@@ -48,20 +48,46 @@ def test_disk_cache_and_ledger_accounting(tmp_path: Path) -> None:
     first = client.call("prosecutor", "sys", "usr", "challenge", response_factory=factory)
     assert first["plan_id"] == "PLAN-001"
     assert calls == 1
-    spend_after_first = client.current_spend()
-    assert spend_after_first > 0.0
+    assert client.current_spend() == 0.0
+    sim_after_first = client.current_simulated_spend()
+    assert sim_after_first > 0.0
 
     # Identical call hits disk cache -> zero extra factory calls and zero extra cost
     second = client.call("prosecutor", "sys", "usr", "challenge", response_factory=factory)
     assert second == first
     assert calls == 1
-    assert client.current_spend() == spend_after_first
+    assert client.current_spend() == 0.0
+    assert client.current_simulated_spend() == sim_after_first
 
     entries = client.read_ledger()
     assert len(entries) == 2
     assert entries[0]["cached"] is False
+    assert entries[0]["cost_usd"] == 0.0
+    assert entries[0]["simulated"] is True
+    assert entries[0]["simulated_cost_usd"] > 0.0
     assert entries[1]["cached"] is True
     assert entries[1]["cost_usd"] == 0.0
+
+
+def test_paid_provider_records_real_usd_spend(tmp_path: Path, monkeypatch) -> None:
+    client = CourtClient(
+        ledger_path=tmp_path / "live_ledger.json",
+        cache_dir=tmp_path / "live_cache",
+        budget_usd=2.0,
+        provider="openai",
+        model="gpt-5",
+    )
+    monkeypatch.setattr(
+        client,
+        "_call_openai",
+        lambda s, u: '{"plan_id": "PLAN-001", "objections": []}',
+    )
+    client.call("prosecutor", "sys", "usr", "challenge")
+    entries = client.read_ledger()
+    assert len(entries) == 1
+    assert entries[0]["simulated"] is False
+    assert entries[0]["cost_usd"] > 0.0
+    assert client.current_spend() > 0.0
 
 
 def test_budget_exceeded_hard_cap(tmp_path: Path) -> None:

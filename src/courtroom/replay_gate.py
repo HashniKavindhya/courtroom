@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from courtroom.markdown_compiler import compile_plan_file
+from courtroom.paths import normalize_glob_pattern, normalize_rel_path
 
 
 def _parse_value(raw: str) -> Any:
@@ -90,17 +91,18 @@ def compute_diffs(
 def check_blast_radius(
     plan: dict[str, Any],
     changed_files: list[str],
+    repo_root: str | Path | None = None,
 ) -> list[str]:
     """Verify changed files conform to the plan's allowed_files and forbidden_files."""
     br = plan.get("blast_radius")
     if not br:
         return []
-    allowed = [str(p).replace("\\", "/") for p in br.get("allowed_files", [])]
-    forbidden = [str(p).replace("\\", "/") for p in br.get("forbidden_files", [])]
+    allowed = [normalize_glob_pattern(str(p)) for p in br.get("allowed_files", [])]
+    forbidden = [normalize_glob_pattern(str(p)) for p in br.get("forbidden_files", [])]
 
     violations: list[str] = []
     for raw_file in changed_files:
-        norm = raw_file.replace("\\", "/").lstrip("./")
+        norm = normalize_rel_path(raw_file, repo_root=repo_root)
         for fpat in forbidden:
             if fnmatch.fnmatch(norm, fpat):
                 violations.append(f"Forbidden file touched: '{norm}' matches '{fpat}'")

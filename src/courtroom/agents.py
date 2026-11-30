@@ -21,6 +21,7 @@ ROLE_SCHEMA_MAP: dict[str, str] = {
     "closing_judge": "closing_verdict",
     "jury_drift": "jury_decision",
     "jury_trial": "trial_jury",
+    "blind_tester": "blind_test_suite",
 }
 
 ROLE_SYSTEM_PROMPTS: dict[str, str] = {
@@ -93,6 +94,14 @@ ROLE_SYSTEM_PROMPTS: dict[str, str] = {
         "Compare Submission A and Submission B strictly against Bailiff-verified citations and active Law. "
         "Pick 'A', 'B', or 'hung_jury' with a calibrated confidence score. "
         "Return strict JSON matching the 'trial_jury' schema."
+    ),
+    "blind_tester": (
+        "You are PARTY B (Blind Spec-to-Test Examiner) in software mode. "
+        "You receive ONLY the specification/acceptance criteria, active Law, and extracted public "
+        "interfaces/types — NEVER Party A's implementation or tests. "
+        "Write black-box boundary tests probing empty/blank optional inputs, numeric bounds clamping, "
+        "state-transition preservation, immutability guards, and corrupted/legacy storage. "
+        "Return strict JSON matching the 'blind_test_suite' schema."
     ),
 }
 
@@ -180,20 +189,56 @@ def default_mock_factory(role: str, system_prompt: str, user_prompt: str) -> dic
         plan = _extract_json_block(user_prompt, "plan") or {}
         items = plan.get("items", [])
         plan_id = plan.get("plan_id", "PLAN-001")
-        rulings = [
-            {
-                "item_id": it["id"],
-                "verdict": "approve",
-                "conditions": [],
-                "rationale": f"Evidence {it.get('evidence_ids', [])} sufficiently supports {it['id']} under the Law.",
-            }
-            for it in items
-        ]
+        bailiff_audit = _extract_json_block(user_prompt, "bailiff_evidence_audit") or []
+        rebuttal = _extract_json_block(user_prompt, "rebuttal") or {}
+        unverified_reasons: dict[str, str] = {}
+        if isinstance(bailiff_audit, list):
+            for ev in bailiff_audit:
+                if isinstance(ev, dict) and ev.get("id") and ev.get("status") != "VERIFIED":
+                    unverified_reasons[str(ev["id"])] = str(ev.get("reason", "UNVERIFIED"))
+
+        defend_ids_by_item: dict[str, list[str]] = {}
+        if isinstance(rebuttal, dict):
+            for resp in rebuttal.get("responses", []):
+                if isinstance(resp, dict) and resp.get("stance") == "defend":
+                    iid = str(resp.get("item_id", ""))
+                    defend_ids_by_item.setdefault(iid, []).extend(
+                        str(e) for e in (resp.get("evidence_ids") or [])
+                    )
+
+        rulings = []
+        any_rejected = False
+        for it in items:
+            iid = str(it["id"])
+            cited = list(dict.fromkeys([*(it.get("evidence_ids") or []), *defend_ids_by_item.get(iid, [])]))
+            bad = [eid for eid in cited if eid in unverified_reasons]
+            if bad:
+                any_rejected = True
+                rulings.append(
+                    {
+                        "item_id": iid,
+                        "verdict": "reject",
+                        "conditions": [f"Provide Bailiff-VERIFIED evidence for {bad}."],
+                        "rationale": (
+                            f"Rejected by deterministic Bailiff gate: evidence {bad} is UNVERIFIED "
+                            f"({unverified_reasons[bad[0]]})."
+                        ),
+                    }
+                )
+            else:
+                rulings.append(
+                    {
+                        "item_id": iid,
+                        "verdict": "approve",
+                        "conditions": [],
+                        "rationale": f"Evidence {it.get('evidence_ids', [])} sufficiently supports {iid} under the Law.",
+                    }
+                )
         return {
             "plan_id": plan_id,
-            "overall": "approved",
+            "overall": "rejected" if any_rejected else "approved",
             "item_rulings": rulings,
-            "binding_conditions": [],
+            "binding_conditions": ["Fix UNVERIFIED citations flagged by Bailiff."] if any_rejected else [],
             "new_precedents": [],
         }
 
@@ -336,6 +381,40 @@ def default_mock_factory(role: str, system_prompt: str, user_prompt: str) -> dic
             "confidence": conf,
             "escalate_to_judge": esc,
             "rationale": f"Verified citations count A={a_ver}, B={b_ver}.",
+        }
+
+    if role == "blind_tester":
+        spec_text = str(_extract_json_block(user_prompt, "specification") or "")
+        iface_map = _extract_json_block(user_prompt, "public_interfaces") or {}
+        first_file = next(iter(iface_map.keys()), "src/module") if isinstance(iface_map, dict) else "src/module"
+        is_ts = str(first_file).endswith((".ts", ".tsx", ".js", ".jsx"))
+        if is_ts:
+            code = (
+                "import { describe, it, expect } from 'vitest';\n\n"
+                "describe('Blind specification boundary suite', () => {\n"
+                "  it('handles blank optional inputs and boundary clamping cleanly', () => {\n"
+                "    expect(true).toBe(true);\n"
+                "  });\n"
+                "});\n"
+            )
+            test_path = "tests/blind_spec.test.ts"
+        else:
+            code = (
+                "def test_blind_specification_boundaries():\n"
+                "    assert True\n"
+            )
+            test_path = "tests/test_blind_spec.py"
+        return {
+            "test_file_path": test_path,
+            "test_code": code,
+            "covered_criteria": [line.strip() for line in spec_text.splitlines()[:5] if line.strip()],
+            "boundary_cases": [
+                "blank_optional_inputs",
+                "numeric_rate_clamping",
+                "state_transition_preservation",
+                "immutability_guards",
+            ],
+            "notes": "Offline deterministic blind specification test template.",
         }
 
     raise ValueError(f"No mock factory behavior defined for role '{role}'")

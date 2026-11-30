@@ -11,6 +11,8 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from courtroom.paths import normalize_glob_pattern, normalize_rel_path
+
 _OD_HEADER_RE = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s*\|\s*(OD-\d+)\s*$")
 _SUPERSEDES_RE = re.compile(r"^Supersedes:\s*(OD-\d+)\s*$", re.IGNORECASE)
 
@@ -324,17 +326,19 @@ def _score_law_entry(
     is_global = bool(entry.get("global")) or scope_str.strip().lower() in ("global", "*")
     score = 0.0
 
-    norm_files = [str(f).replace("\\", "/").lstrip("./") for f in (changed_files or []) if f]
+    norm_files = [normalize_rel_path(str(f)) for f in (changed_files or []) if f]
     file_patterns: list[str] = []
     if scope_str and scope_str.lower() not in ("global", "general", "*"):
-        file_patterns.extend(p.strip().replace("\\", "/") for p in scope_str.split(",") if p.strip())
+        file_patterns.extend(
+            normalize_glob_pattern(p) for p in scope_str.split(",") if p.strip()
+        )
     for fp in entry.get("files", []) or []:
-        file_patterns.append(str(fp).replace("\\", "/").lstrip("./"))
+        file_patterns.append(normalize_glob_pattern(str(fp)))
 
     for norm_file in norm_files:
         file_lower = norm_file.lower()
         for pat in file_patterns:
-            pat_clean = pat.lstrip("./")
+            pat_clean = normalize_glob_pattern(pat)
             pat_lower = pat_clean.lower()
             if fnmatch.fnmatch(file_lower, pat_lower):
                 score += 10.0
@@ -354,6 +358,9 @@ def _score_law_entry(
     entry_tokens = _tokenize_query(" ".join(haystack_parts))
     overlap = len(query_tokens & entry_tokens)
     score += float(overlap)
+    # Ensure unscoped general rules/precedents remain eligible when top_k has capacity
+    if not file_patterns and not is_global:
+        score += 0.5
     return is_global, score
 
 

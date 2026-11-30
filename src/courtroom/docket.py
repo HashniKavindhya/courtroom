@@ -11,6 +11,7 @@ from typing import Any
 from courtroom.jury import JuryClient
 from courtroom.law import route_law
 from courtroom.markdown_compiler import compile_plan_file
+from courtroom.paths import normalize_rel_path
 from courtroom.replay_gate import check_blast_radius
 from courtroom.schemas import validate_schema
 
@@ -232,10 +233,12 @@ def check_checkpoint(
     jury: JuryClient | None = None,
     diff_text: str = "",
     max_packet_chars: int = DEFAULT_MAX_PACKET_CHARS,
+    repo_root: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run Layer-0 deterministic gates ($0.00) then optional Layer-1 Jury anti-drift check."""
     docket = load_docket(docket_path)
     next_item = _next_open_item(docket)
+    norm_changed = [normalize_rel_path(f, repo_root=repo_root) for f in changed_files if f]
 
     if docket.get("status") == "halted":
         reason = docket.get("halt_reason") or "Docket halted by retry circuit breaker."
@@ -255,14 +258,14 @@ def check_checkpoint(
             "forbidden_files": docket.get("forbidden_files", []),
         }
     }
-    violations = check_blast_radius(pseudo_plan, changed_files)
+    violations = check_blast_radius(pseudo_plan, norm_changed, repo_root=repo_root)
     if violations:
         events = list(docket.get("recent_events", []))
         events.append(
             {
                 "timestamp": _now_iso(),
                 "action": "checkpoint:blast_radius",
-                "files": list(changed_files),
+                "files": norm_changed,
                 "result": "block",
                 "reason": violations[0],
             }
@@ -285,7 +288,7 @@ def check_checkpoint(
             {
                 "timestamp": _now_iso(),
                 "action": "checkpoint:layer_0",
-                "files": list(changed_files),
+                "files": norm_changed,
                 "result": "pass",
                 "reason": "Blast-radius & circuit-breaker check passed ($0.00).",
             }
@@ -306,7 +309,7 @@ def check_checkpoint(
     if law_dir is not None and Path(law_dir).is_dir():
         routed = route_law(
             law_dir,
-            changed_files=changed_files,
+            changed_files=norm_changed,
             query=action_summary,
             active_only=True,
             include_disabled=False,
@@ -315,7 +318,7 @@ def check_checkpoint(
 
     packet = build_compact_context_packet(
         docket=docket,
-        changed_files=changed_files,
+        changed_files=norm_changed,
         action_summary=action_summary or "Checkpoint review",
         diff_text=diff_text,
         routed_law_text=routed_law_text,
@@ -334,7 +337,7 @@ def check_checkpoint(
         {
             "timestamp": _now_iso(),
             "action": "checkpoint:jury",
-            "files": list(changed_files),
+            "files": norm_changed,
             "result": ev_res,
             "reason": decision["reason"],
         }

@@ -101,43 +101,43 @@ document.querySelectorAll(".view-btn[data-view-mode]").forEach((btn) => {
   });
 });
 
-// ---------- Interactive Hero Courtroom Stage ----------
+// ---------- Interactive Hero Courtroom Stage (illustrative workflow) ----------
 const STAGE_BEATS = [
   {
     actor: "prosecutor",
-    speaker: "PROSECUTOR",
+    speaker: "PROSECUTOR (HOST / API)",
     color: "var(--crimson)",
     stamp: "OBJECTION!",
     meter: "72%",
-    cost: "$0.00",
+    cost: "$0 extra (Host)",
     text: "This promo code plan forgets expired dates—and touches files outside checkout.",
   },
   {
     actor: "defender",
-    speaker: "PUBLIC DEFENDER",
+    speaker: "PUBLIC DEFENDER (HOST / API)",
     color: "var(--cobalt)",
     stamp: "SIMPLIFY!",
     meter: "80%",
-    cost: "$0.00",
+    cost: "$0 extra (Host)",
     text: "Drop the 3-layer DiscountFactory. One direct helper in checkout is all we need.",
   },
   {
     actor: "bailiff",
-    speaker: "BAILIFF (CODE ONLY)",
+    speaker: "BAILIFF (SYSTEM 0 CODE)",
     color: "var(--emerald)",
     stamp: "BLOCKED!",
     meter: "45%",
     cost: "$0.00",
-    text: "Agent tried to edit billing/webhooks.py mid-task. Blocked at $0.00 outside plan.",
+    text: "Agent tried to edit billing/webhooks.py mid-task. Blocked at $0.00 outside allowed_files.",
   },
   {
     actor: "jury",
-    speaker: "THE JURY",
+    speaker: "PARTY B & SYSTEM-1 JURY",
     color: "var(--brass)",
-    stamp: "VERIFIED!",
+    stamp: "CAUGHT!",
     meter: "94%",
     cost: "$0.00",
-    text: "Independent blind test caught a dropped savedCardId field before the PR merged.",
+    text: "Blind spec test (interfaces only) and diff smell scan caught dropped savedCardId before merge.",
   },
   {
     actor: "judge",
@@ -145,8 +145,8 @@ const STAGE_BEATS = [
     color: "var(--violet)",
     stamp: "APPROVED!",
     meter: "100%",
-    cost: "$0.04",
-    text: "All docket items verified. Saved cards work, zero unrelated files changed.",
+    cost: "$0 (Host) / ~$0.04",
+    text: "All docket items verified with Bailiff receipts. Saved cards work, zero unrelated files changed.",
   },
 ];
 

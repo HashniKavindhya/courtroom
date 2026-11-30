@@ -139,8 +139,11 @@ def test_install_hooks_idempotent_and_preserves_existing_settings(tmp_path: Path
     assert len(cursor_cfg["hooks"]["beforeFileEdit"]) == 1
     assert len(cursor_cfg["hooks"]["onStop"]) == 1
 
-    agy_cfg = json.loads((tmp_path / ".gemini" / "hooks" / "courtroom-guard.json").read_text(encoding="utf-8"))
-    assert agy_cfg["pre_edit"]["blocking_exit_code"] == 2
+    agy_cfg = json.loads((tmp_path / ".agents" / "hooks.json").read_text(encoding="utf-8"))
+    guard = agy_cfg["courtroom-guard"]
+    assert len(guard["PreToolUse"]) == 1
+    assert len(guard["Stop"]) == 1
+    assert "--format antigravity --stdin" in guard["PreToolUse"][0]["hooks"][0]["command"]
 
 
 def test_hook_check_exit_codes_for_pre_edit_post_edit_and_stop(tmp_path: Path) -> None:

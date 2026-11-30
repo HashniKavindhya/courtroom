@@ -61,7 +61,7 @@ def test_cli_subcommands_and_tool_wrappers(tmp_path: Path, capsys) -> None:
 def test_mcp_v02_tools_list_and_dispatch(tmp_path: Path) -> None:
     init_resp = handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
     assert init_resp is not None
-    assert init_resp["result"]["serverInfo"]["version"] == "0.2.0"
+    assert init_resp["result"]["serverInfo"]["version"] == "0.3.0"
 
     list_resp = handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert list_resp is not None

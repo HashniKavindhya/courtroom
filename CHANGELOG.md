@@ -5,6 +5,28 @@ All notable changes to `agent-courtroom` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- **Shared Path Normalization (`src/courtroom/paths.py`)**: Replaces `.lstrip("./")` across `replay_gate.py`, `jury.py`, and `law.py` so dotfiles (`.gitignore`, `.env`, `.github/workflows/ci.yml`) stay intact and absolute IDE hook paths relativize cleanly against `repo_root`.
+- **Software-Mode Blind Spec-to-Test Runner (`src/courtroom/blind_test.py`)**: Extracts public interfaces only with comment/string-aware balanced delimiter scanning (`()`, `[]`, `{}`, `<>`) and safe `export const` extraction (never implementation bodies or existing tests) for isolated Party B black-box testing (`prepare`, `generate`, `verify`) sealed with Bailiff SHA-256 receipts (`courtroom blind-test`, MCP `court_blind_test`).
+- **Tier-1 Lightweight Brownfield Contracts (`src/courtroom/contract.py`)**: One-command `.courtroom_data/contract.yaml` + active `docket.json` for brownfield features without 4-file JSON ceremony, plus sensitive-path Tier-2 escalation advisories (`courtroom contract`, MCP `court_contract`), filtering harness governance configs via `is_governance_file()`.
+- **System-0 Diff Smell & Domain-Drift Checks (`src/courtroom/jury.py`, `src/courtroom/review_diff.py`)**: Detects added test skips (`.skip`, `@pytest.mark.skip`), type suppressions (`@ts-ignore`, `as any`, `# type: ignore`), deleted assertions, secrets, Python syntax errors, untracked files, and off-plan sensitive domain drift at `$0.00` using language- and syntax-scoped checks (zero false positives on docs, HTML, or Python regex/string literals).
+- **Two-Phase Host Handshake, MCP Sampling & Local Ollama (`src/courtroom/opus_client.py`, `src/courtroom/plan_court.py`, `src/courtroom/mcp_server.py`, `src/courtroom/court.py`, `src/courtroom/closing.py`)**: Adds `HostDelegationRequired`, graceful `awaiting_host_review` packets across `plan`/`trial`/`closing` under `--provider auto` without keys, `plan record-challenge` / `record-verdict`, MCP `sampling/createMessage` support for spec-compliant `capabilities: {"sampling": {}}`, and stdlib `openai_compat` provider (`OLLAMA_HOST` / `OPENAI_BASE_URL`).
+- **Bailiff CLI & Command Receipts (`src/courtroom/evidence.py`)**: Adds `courtroom bailiff run | verify`, `.courtroom_data/exhibits/<sha256>.json` receipt verification, and multiline TS/JS implicit-return arrow span tracking.
+- **Workspace Diagnostics (`src/courtroom/doctor.py`)**: `courtroom doctor` checks Python version, hook schemas, skill docs, provider detection, and runs an automated dotfile + Antigravity absolute-path self-test.
+- **Preset-Tailored Skill Templates & Wheel Bundling (`skills/courtroom/templates/`, `pyproject.toml`)**: Dedicated `software-default` and `arch-default` `SKILL.md` templates bundled inside the Python wheel via `force-include`.
+- **Marketing Claims Contract CI Gate (`tests/test_claims_contract.py`)**: Automated tests verifying CLI commands, MCP tool names, Antigravity paths, mock `$0.00` billing, and offline lifecycle execution stay aligned with documentation.
+
+### Fixed
+
+- **Hook Stdin Hang, `cwd` Precedence & Antigravity Spec (`src/courtroom/hooks.py`, `src/courtroom/doctor.py`)**: `hook-check` no longer blocks on `sys.stdin.read()` unless `--stdin` is passed; relative `--docket` and `--law-dir` paths prefer `payload["cwd"]` over ambient CWD so `doctor` and IDE hooks work cleanly inside repos with an active docket; `install-hooks --agent antigravity` writes valid `.agents/hooks.json` (`PreToolUse`/`Stop`, camelCase `toolCall.args`, stdout `{"decision": "allow"|"deny"|"continue"}`, `continuationActive` loop guard).
+- **Plan Judge Bailiff Gate & Command Receipts (`src/courtroom/plan_court.py`, `src/courtroom/agents.py`, `src/courtroom/mcp_server.py`)**: Plans or rebuttals citing `UNVERIFIED` evidence are deterministically rejected across all providers (including `mock` and `host`), never create `docket.json`, and `plan_court` enforces `require_receipt=True` so forged command exhibits without `.courtroom_data/exhibits/<sha256>.json` receipts cannot pass `plan judge`.
+- **CLI Subcommand `--cmd` Collisions & Site Wrapping (`src/courtroom/blind_test.py`, `src/courtroom/evidence.py`, `site/index.html`, `site/styles.css`)**: Fixed `argparse` `dest="cmd"` collisions so `courtroom blind-test verify --cmd ...` and `courtroom bailiff run --cmd ...` execute cleanly, and updated the landing-page CLI panel wrapping.
+- **Honest Mock Accounting & Model Defaults (`src/courtroom/opus_client.py`)**: `provider="mock"` now logs `cost_usd: 0.0` (`simulated: true`); `DEFAULT_COURT_MODEL` updated from `"us.anthropic.claude-opus-5-5"` to `"claude-sonnet-4-6"`; CLI/MCP commands default to `--provider auto`.
+- **Hearings Wired to `route_law()` & A/B Randomization (`src/courtroom/plan_court.py`, `src/courtroom/court.py`, `src/courtroom/closing.py`)**: All hearings now omit `[SUPERSEDED]` decisions via `route_law()`; `court.py` randomizes `Submission A`/`B` slot order on non-mock runs; `closing.py` distills `require_fix` lessons into `MEMORY_INDEX.json`.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

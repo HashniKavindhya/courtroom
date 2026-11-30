@@ -338,6 +338,16 @@ class TrialJuryArtifact(BaseModel):
     rationale: str = Field(..., min_length=1)
 
 
+class BlindTestSuiteArtifact(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    test_file_path: str = Field(..., min_length=1)
+    test_code: str = Field(..., min_length=1)
+    covered_criteria: list[str] = Field(default_factory=list)
+    boundary_cases: list[str] = Field(default_factory=list)
+    notes: str = ""
+
+
 MODEL_REGISTRY: dict[str, type[BaseModel]] = {
     "plan": PlanArtifact,
     "challenge": ChallengeArtifact,
@@ -352,6 +362,7 @@ MODEL_REGISTRY: dict[str, type[BaseModel]] = {
     "docket": TaskDocketArtifact,
     "jury_decision": JuryDecisionArtifact,
     "trial_jury": TrialJuryArtifact,
+    "blind_test_suite": BlindTestSuiteArtifact,
 }
 
 PLAN_SCHEMA = PlanArtifact.model_json_schema()
@@ -367,6 +378,7 @@ CLOSING_VERDICT_SCHEMA = ClosingVerdictArtifact.model_json_schema()
 DOCKET_SCHEMA = TaskDocketArtifact.model_json_schema()
 JURY_DECISION_SCHEMA = JuryDecisionArtifact.model_json_schema()
 TRIAL_JURY_SCHEMA = TrialJuryArtifact.model_json_schema()
+BLIND_TEST_SUITE_SCHEMA = BlindTestSuiteArtifact.model_json_schema()
 
 SCHEMAS: dict[str, dict[str, Any]] = {
     "plan": PLAN_SCHEMA,
@@ -382,6 +394,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "docket": DOCKET_SCHEMA,
     "jury_decision": JURY_DECISION_SCHEMA,
     "trial_jury": TRIAL_JURY_SCHEMA,
+    "blind_test_suite": BLIND_TEST_SUITE_SCHEMA,
 }
 
 

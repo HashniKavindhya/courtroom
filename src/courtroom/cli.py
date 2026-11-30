@@ -7,11 +7,15 @@ import json
 from pathlib import Path
 
 from courtroom import (
+    blind_test,
     build_sample,
     closing,
+    contract,
     court,
     docket,
     doc_check,
+    doctor,
+    evidence,
     hooks,
     jury,
     law,
@@ -28,13 +32,23 @@ from courtroom import (
 
 
 def _find_repo_skills_dir() -> Path:
-    # Works both in editable installs and inside repo root
     here = Path(__file__).resolve()
+    bundled = here.parent / "_skills"
+    if bundled.is_dir():
+        return bundled
     for parent in here.parents:
         candidate = parent / "skills" / "courtroom"
         if candidate.is_dir():
             return candidate
     raise FileNotFoundError("Could not locate skills/courtroom directory.")
+
+
+def _load_skill_template(skills_dir: Path, preset: str | None = None) -> str:
+    if preset:
+        preset_tmpl = skills_dir / "templates" / f"{preset}.SKILL.md"
+        if preset_tmpl.is_file():
+            return preset_tmpl.read_text(encoding="utf-8")
+    return (skills_dir / "SKILL.md").read_text(encoding="utf-8")
 
 
 def render_skill_text(
@@ -101,7 +115,7 @@ def init_workspace(target_dir: str | Path, preset: str = "software-default") -> 
     if not tracker.exists():
         tracker.write_text("# Courtroom Progress Tracker\n", encoding="utf-8")
 
-    template = (skills_dir / "SKILL.md").read_text(encoding="utf-8")
+    template = _load_skill_template(skills_dir, preset)
     rendered = render_skill_text(template, preset_data)
     skill_out = root / "SKILL.md"
     skill_out.write_text(rendered, encoding="utf-8")
@@ -135,10 +149,14 @@ def main(argv: list[str] | None = None) -> int:
         "law",
         "plan",
         "docket",
+        "contract",
         "jury",
+        "bailiff",
+        "blind-test",
         "review-diff",
         "install-hooks",
         "hook-check",
+        "doctor",
         "replay-gate",
         "run-pipeline",
         "trial",
@@ -179,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         for k, v in overrides.items():
             if v is not None:
                 values[k] = v
-        template = (skills_dir / "SKILL.md").read_text(encoding="utf-8")
+        template = _load_skill_template(skills_dir, args.preset)
         rendered = render_skill_text(template, values)
         out_p = Path(args.out)
         out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -191,10 +209,14 @@ def main(argv: list[str] | None = None) -> int:
         "law": law.main,
         "plan": plan_court.main,
         "docket": docket.main,
+        "contract": contract.main,
         "jury": jury.main,
+        "bailiff": evidence.main,
+        "blind-test": blind_test.main,
         "review-diff": review_diff.main,
         "install-hooks": hooks.main,
         "hook-check": hooks.hook_check_main,
+        "doctor": doctor.main,
         "replay-gate": replay_gate.main,
         "run-pipeline": run_pipeline.main,
         "trial": court.main,

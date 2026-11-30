@@ -1038,6 +1038,11 @@ body.engineer-mode .eng-detail {
   margin-bottom: 14px;
 }
 
+.tools-col .code-log {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
 .tool-list {
   list-style: none;
   display: grid;
