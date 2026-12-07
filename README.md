@@ -6,6 +6,7 @@
 *Stop letting your coding agent grade its own homework.*
 
 [![CI](https://github.com/krishnanvignesh/courtroom/actions/workflows/ci.yml/badge.svg)](https://github.com/krishnanvignesh/courtroom/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/agent-courtroom?color=blue)](https://pypi.org/project/agent-courtroom/)
 [![GitHub Stars](https://img.shields.io/github/stars/krishnanvignesh/courtroom?style=flat&logo=github)](https://github.com/krishnanvignesh/courtroom/stargazers)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
@@ -33,7 +34,7 @@ Requires Python `3.11+` and [`uv`](https://docs.astral.sh/uv/getting-started/ins
 
 ```bash
 # Instant zero-clone diff & anti-cheat check on any git repo:
-uvx --from git+https://github.com/krishnanvignesh/courtroom courtroom review-diff --repo-root /path/to/your-repo
+uvx --from agent-courtroom courtroom review-diff --repo-root /path/to/your-repo
 ```
 
 <details>
