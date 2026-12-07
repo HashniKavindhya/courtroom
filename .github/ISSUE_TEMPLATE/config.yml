@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: GitHub Discussions & Collaboration
+    url: https://github.com/krishnanvignesh/courtroom/discussions
+    about: Share ideas, ask setup questions, showcase presets, or team up on roadmap features.
+  - name: Public Roadmap
+    url: https://github.com/krishnanvignesh/courtroom/blob/main/ROADMAP.md
+    about: See shipped features and open v0.4.0 collaborator milestones.
   - name: Security Vulnerability (Private Report)
     url: https://github.com/krishnanvignesh/courtroom/security/advisories/new
     about: Please report security vulnerabilities privately rather than opening a public issue.

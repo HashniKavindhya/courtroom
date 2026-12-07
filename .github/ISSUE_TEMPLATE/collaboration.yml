@@ -1,0 +1,38 @@
+name: Collaborate / Propose Preset, Parser, or Adapter
+description: Claim a roadmap item, propose a new language parser, IDE adapter, preset, or benchmark
+labels: ["enhancement", "help wanted"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Collaboration area
+      options:
+        - Multi-Language Bailiff Parser (Go, Rust, Java, C#, etc.)
+        - IDE / Agent Hook Adapter (Windsurf, Cline, Aider, Codex, etc.)
+        - Community Domain Preset (security-audit, sql-migrations, frontend, etc.)
+        - Reusable GitHub Action / CI Integration
+        - Open Agent-Drift Benchmark Task
+        - Other Enhancement / RFC
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like to build or collaborate on?
+      description: Share the goal, target agent/language/domain, and why it improves the AI harness.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Proposed files / design sketch
+      description: Optional notes on modules touched, edge cases, or how offline mock tests would verify it.
+    validations:
+      required: false
+  - type: checkboxes
+    id: pr_interest
+    attributes:
+      label: Collaboration status
+      options:
+        - label: I would like to implement this and open a PR
+        - label: I am looking for a co-maintainer or feedback before starting

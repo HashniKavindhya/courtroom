@@ -5,14 +5,14 @@ build-backend = "hatchling.build"
 [project]
 name = "agent-courtroom"
 version = "0.3.0"
-description = "Adversarial multi-agent judicial governance framework and skill for software architecture, code verification, and data pipelines"
+description = "Open-source AI harness for coding agents — adversarial review, deterministic Bailiff fact-checking, and anti-drift guardrails"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
   { name = "Courtroom Contributors" }
 ]
-keywords = ["ai-agents", "mcp", "llm-evaluation", "software-architecture", "adversarial-review"]
+keywords = ["ai-harness", "agent-harness", "ai-agents", "coding-agents", "claude-code", "cursor", "mcp", "llm-evaluation", "software-architecture", "adversarial-review"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -32,6 +32,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/krishnanvignesh/courtroom"
+Documentation = "https://krishnanvignesh.github.io/courtroom/"
 Repository = "https://github.com/krishnanvignesh/courtroom"
 Issues = "https://github.com/krishnanvignesh/courtroom/issues"
 Changelog = "https://github.com/krishnanvignesh/courtroom/blob/main/CHANGELOG.md"

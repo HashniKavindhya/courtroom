@@ -3,11 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Courtroom — Stop letting your AI coding agent grade its own homework</title>
-  <meta name="description" content="Adversarial review, Python &amp; TypeScript fact-checking, and anti-drift guardrails for AI coding agents. Works with Claude Code, Antigravity, Cursor, Codex, and any MCP client with zero extra API keys.">
-  <meta property="og:title" content="Courtroom — Adversarial Review for AI Coding Agents">
-  <meta property="og:description" content="Prosecutor vs. Public Defender, pure-code fact checking, anti-drift task docket, and blinded judges. Built for simple understanding and deep engineering control.">
+  <title>Courtroom — Open-Source AI Harness for Coding Agents</title>
+  <meta name="description" content="Open-source AI harness for coding agents: adversarial review, Python &amp; TypeScript Bailiff fact-checking, and anti-drift guardrails. Works with Claude Code, Antigravity, Cursor, Codex, and any MCP client at $0 extra API keys.">
+  <meta property="og:title" content="Courtroom — Open-Source AI Harness for Coding Agents">
+  <meta property="og:description" content="Stop letting your coding agent grade its own homework. Prosecutor vs. Public Defender, pure-code Bailiff fact-checking, anti-drift task docket, and blinded judges.">
   <meta property="og:type" content="website">
+  <meta property="og:image" content="https://raw.githubusercontent.com/krishnanvignesh/courtroom/main/assets/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Courtroom — Open-Source AI Harness for Coding Agents">
+  <meta name="twitter:description" content="Stop letting your coding agent grade its own homework. Adversarial review + $0.00 deterministic Bailiff guardrails.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/krishnanvignesh/courtroom/main/assets/social-preview.png">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚖️</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,7 +41,7 @@
         <button class="view-btn active" type="button" data-view-mode="simple">Simple</button>
         <button class="view-btn" type="button" data-view-mode="engineer">Engineer</button>
       </div>
-      <a class="btn btn-outline btn-sm" href="https://github.com/krishnanvignesh/courtroom" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-outline btn-sm" href="https://github.com/krishnanvignesh/courtroom" target="_blank" rel="noopener">★ Star on GitHub</a>
     </div>
   </div>
 </header>
@@ -47,7 +52,7 @@
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="pill-tag">Open-source safety harness for AI coding agents</p>
+      <p class="pill-tag">Open-source AI harness for coding agents</p>
       <h1>Stop your AI coding agent from breaking things quietly.</h1>
       <p class="lead">
         AI assistants are great on small edits, then quietly cut corners on real projects.
@@ -558,12 +563,15 @@ courtroom law --law-dir law --route --changed-files src/app.py</pre>
     <div class="setup-grid">
       <article class="setup-card">
         <span class="setup-step">1 · Install</span>
-        <h3>Clone &amp; sync</h3>
+        <h3>Zero-clone run or clone &amp; sync</h3>
         <div class="code-wrap">
           <button class="copy-btn" type="button">Copy</button>
-          <pre>git clone https://github.com/krishnanvignesh/courtroom.git
-cd courtroom
-uv sync</pre>
+          <pre># Instant zero-clone diff review ($0.00):
+uvx --from git+https://github.com/krishnanvignesh/courtroom courtroom review-diff --repo-root /path/to/project
+
+# Or clone locally:
+git clone https://github.com/krishnanvignesh/courtroom.git
+cd courtroom &amp;&amp; uv sync</pre>
         </div>
         <p class="muted small">Optional: run <code>uv run pytest -v</code> and <code>uv run courtroom doctor</code> to verify your environment.</p>
       </article>
@@ -653,6 +661,8 @@ uv run courtroom contract create --goal "Add discount" --allowed src/invoice.ts<
     <div class="footer-links">
       <a href="https://github.com/krishnanvignesh/courtroom" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/krishnanvignesh/courtroom/blob/main/docs/HOW_IT_WORKS.md" target="_blank" rel="noopener">Deep Dive Docs</a>
+      <a href="https://github.com/krishnanvignesh/courtroom/blob/main/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a>
+      <a href="https://github.com/krishnanvignesh/courtroom/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute</a>
       <a href="https://github.com/krishnanvignesh/courtroom/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
       <a href="https://github.com/krishnanvignesh/courtroom/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
     </div>

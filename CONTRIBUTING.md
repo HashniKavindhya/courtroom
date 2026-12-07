@@ -1,6 +1,25 @@
 # Contributing to Agent Courtroom
 
-Thank you for contributing to `agent-courtroom`! We welcome bug reports, documentation improvements, new jurisdiction presets, and pull requests.
+Thank you for collaborating on `agent-courtroom`! We welcome bug reports, new language Bailiff parsers, IDE hook adapters, domain presets, benchmark tasks, documentation improvements, and pull requests.
+
+## Ways to Collaborate Right Now
+
+Check the [**Public Roadmap**](ROADMAP.md) and [**open issues**](https://github.com/krishnanvignesh/courtroom/issues) for scoped tasks:
+
+| Track | Examples | Difficulty | Where to Start |
+|---|---|---|---|
+| **Domain Presets** | `security-audit`, `sql-migrations`, `react-frontend`, `fastapi-backend` | Good First Issue | [`skills/courtroom/presets/`](skills/courtroom/presets/) |
+| **IDE Hook Adapters** | Windsurf, Cline, Aider, Codex CLI formats | Good First Issue | [`src/courtroom/hooks.py`](src/courtroom/hooks.py) |
+| **GitHub Action PR Reviewer** | Composite workflow posting diff smells & blast-radius table | Good First Issue | [`.github/workflows/`](.github/workflows/) |
+| **Multi-Language Bailiff** | Go, Rust, Java, C# symbol & interface verification | Medium | [`src/courtroom/evidence.py`](src/courtroom/evidence.py) |
+| **Agent-Drift Benchmarks** | Reproducible coding tasks comparing with vs. without harness | Core / Research | [`examples/`](examples/) |
+
+## Quick PR Workflow
+
+1. **Comment or open an issue first** (especially for larger features) using our issue forms so we can align on scope early.
+2. **Fork & branch** from `main` with a focused change (keep unrelated files untouched).
+3. **Run the offline test & integrity checks** below (`$0.00` — no API keys needed).
+4. **Open a Pull Request** following [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
 
 ## Prerequisites
 
